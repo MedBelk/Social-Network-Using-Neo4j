@@ -1,4 +1,7 @@
 import { ReactNode } from 'react';
+import { AuthProvider } from './context/AuthContext';
+import LogoutButton from './components/LogoutButton';
+
 export default function RootLayout({ children }: { children: ReactNode })  {
 
   return (
@@ -10,7 +13,13 @@ export default function RootLayout({ children }: { children: ReactNode })  {
             <a href="/">Home</a>
           </nav>
         </header>
-        <main>{children}</main>
+        <main>
+            <AuthProvider>
+                <nav>
+            <LogoutButton />
+          </nav>
+              {children}</AuthProvider>
+          </main>
       </body>
     </html>
   );

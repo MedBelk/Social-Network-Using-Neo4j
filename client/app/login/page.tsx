@@ -1,24 +1,23 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import axios from "axios";
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import axios from 'axios';
+import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const router = useRouter();
+  const { login } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await axios.post("http://localhost:4000/auth/login", {
-        email,
-        password,
-      });
-      // Save user info locally or in context
-      alert("Login successful");
-      router.push("/"); // redirect to home or user page
+      const res = await axios.post('http://localhost:4000/auth/login', { email, password });
+      login(res.data.userId, res.data.name);
+      alert('Login successful');
+      router.push(`/user/${res.data.userId}`);
     } catch (error: unknown) {
       if (axios.isAxiosError(error)) {
         alert(

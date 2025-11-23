@@ -1,17 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
+import { useAuth } from '../../context/AuthContext';
 import { getUserPosts, getCommentsByPost, createComment, Post, Comment } from '../../utils/api';
 import CreatePost from './CreatePost';
 import FollowUser from './FollowUser';
 import LikePost from '../../components/LikePost';
 
-export default function UserPage() {
-  const params = useParams();
-  const userId = Number(params.id);
-  const loggedInUserId = 1; // Hardcoded for now; replace with auth logic later
-
+function UserPageContent({ userId, loggedInUserId }: { userId: number; loggedInUserId: number }) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
@@ -85,4 +82,21 @@ export default function UserPage() {
       ))}
     </div>
   );
+}
+
+export default function UserPageWrapper() {
+  const { userId: loggedInUserId } = useAuth();
+  const router = useRouter();
+  const params = useParams();
+  const userId = Number(params.id);
+
+  useEffect(() => {
+    if (!loggedInUserId) {
+      router.push('/login');
+    }
+  }, [loggedInUserId, router]);
+
+  if (!loggedInUserId) return null;
+
+  return <UserPageContent userId={userId} loggedInUserId={loggedInUserId} />;
 }
