@@ -31,6 +31,15 @@ const followRoutes = require('./routes/follows');
 const likeRoutes = require('./routes/likes');
 const commentRoutes = require('./routes/comments');
 const feedRoutes = require('./routes/feed');
+const notificationRoutes = require('./routes/notifications');
+const activityRoutes = require('./routes/activity');
+const messageRoutes = require('./routes/messages');
+
+const http = require('http');
+const socketHandler = require('./socket');
+
+const server = http.createServer(app);
+socketHandler.init(server);
 
 app.use('/users', userRoutes);
 app.use('/posts', postRoutes);
@@ -39,4 +48,8 @@ app.use('/likes', likeRoutes);
 app.use('/comments', commentRoutes);
 app.use('/auth', authRoutes);
 app.use('/feed', feedRoutes);
-app.listen(4000, () => console.log('Backend server running on port 4000'));
+app.use('/notifications', notificationRoutes);
+app.use('/activity', activityRoutes);
+app.use('/messages', messageRoutes);
+
+server.listen(4000, () => console.log('Backend server running on port 4000'));

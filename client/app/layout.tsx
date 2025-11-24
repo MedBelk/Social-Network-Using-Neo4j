@@ -3,16 +3,20 @@ import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import './globals.css';
 
+import { SocketProvider } from './context/SocketContext';
+
 export default function RootLayout({ children }: { children: ReactNode })  {
 
   return (
     <html lang="en">
       <body className="bg-gray-50 dark:bg-gray-900 min-h-screen">
         <AuthProvider>
-          <Navbar />
-          <main className="container mx-auto px-4 py-8">
-            {children}
-          </main>
+          <SocketProvider>
+            <Navbar />
+            <main className="container mx-auto px-4 py-8">
+              {children}
+            </main>
+          </SocketProvider>
         </AuthProvider>
       </body>
     </html>

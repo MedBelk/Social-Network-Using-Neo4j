@@ -1,12 +1,28 @@
 const neo4j = require('../db/neo4j');
+const { createNotification } = require('./notificationController');
 
 exports.createLike = async (req, res) => {
   const { userId, postId } = req.body;
   try {
+    // Get post author to send notification
+    const postResult = await neo4j.run(`
+      MATCH (post:Post {id: $postId})<-[:POSTED]-(author:User)
+      RETURN author.id as authorId
+    `, { postId });
+    
     await neo4j.run(`
       MATCH (user:User {id: $userId}), (post:Post {id: $postId})
       MERGE (user)-[:LIKED]->(post)
     `, { userId, postId });
+    
+    // Create notification for post author (if not liking own post)
+    if (postResult.records.length > 0) {
+      const authorId = postResult.records[0].get('authorId');
+      if (authorId !== userId) {
+        await createNotification(authorId, 'like', userId, postId);
+      }
+    }
+    
     res.status(201).json({ message: 'Post liked successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });

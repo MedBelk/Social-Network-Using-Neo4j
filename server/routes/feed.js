@@ -23,6 +23,7 @@ router.get('/global', async (req, res) => {
       return {
         id: post.id,
         content: post.content,
+        imageUrl: post.imageUrl,
         date: new Date(post.date).toISOString(), // Convert Neo4j date to ISO string
         authorId: user.id.toString(),
         authorName: user.name,
@@ -61,6 +62,7 @@ router.get('/:userId', async (req, res) => {
       return {
         id: post.id,
         content: post.content,
+        imageUrl: post.imageUrl,
         date: new Date(post.date).toISOString(), // Convert Neo4j date to ISO string
         authorId: followed.id.toString(),
         authorName: followed.name,

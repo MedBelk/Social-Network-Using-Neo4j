@@ -3,16 +3,19 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
-import { getUserPosts, getCommentsByPost, createComment, createFollow, unfollowUser, likePost, getLikesReceived, getCommentsReceived, getMutualFollows, Post, Comment, api } from '../../utils/api';
+import { getUserPosts, getCommentsByPost, createComment, createFollow, unfollowUser, likePost, getLikesReceived, getCommentsReceived, getMutualFollows, Post, Comment, api, User as UserType } from '../../utils/api';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
-import { User, Heart, MessageCircle, Calendar, MapPin, Grid, ThumbsUp, UserMinus, UserPlus, Users } from 'lucide-react';
+import { User, Heart, MessageCircle, Calendar, MapPin, Grid, ThumbsUp, UserMinus, UserPlus, Users, Mail } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import EditProfileModal from '../../components/EditProfileModal';
 
 export default function ProfilePage() {
   const { user } = useAuth();
   const params = useParams();
+  const router = useRouter();
   const profileId = params.id as string;
   
   const [activeTab, setActiveTab] = useState<'posts' | 'likes' | 'comments' | 'mutuals'>('posts');
@@ -20,6 +23,8 @@ export default function ProfilePage() {
   const [likesReceived, setLikesReceived] = useState<{ liker: any; post: Post }[]>([]);
   const [commentsReceived, setCommentsReceived] = useState<{ commenter: any; comment: Comment; post: Post }[]>([]);
   const [mutuals, setMutuals] = useState<any[]>([]);
+  const [profileUser, setProfileUser] = useState<UserType | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   
   const [comments, setComments] = useState<Record<string, Comment[]>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
@@ -27,6 +32,12 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (profileId) {
+      // Fetch profile user details
+      api.get(`/users`).then(res => {
+         const found = res.data.find((u: any) => u.id === profileId);
+         if (found) setProfileUser(found);
+      });
+
       fetchPosts();
       fetchStats();
       if (user) {
@@ -113,13 +124,26 @@ export default function ProfilePage() {
       <Card>
         <CardContent className="pt-6">
           <div className="flex flex-col md:flex-row items-center gap-6">
-            <div className="w-24 h-24 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center">
-              <User className="w-12 h-12 text-blue-600 dark:text-blue-400" />
+            <div className="w-24 h-24 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center overflow-hidden">
+              {profileUser?.profilePic ? (
+                <img 
+                  src={profileUser.profilePic} 
+                  alt={profileUser.name} 
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <User className="w-12 h-12 text-blue-600 dark:text-blue-400" />
+              )}
             </div>
             <div className="flex-1 text-center md:text-left space-y-2">
-              <h1 className="text-2xl font-bold">{posts[0]?.authorName || 'User Profile'}</h1>
+              <h1 className="text-2xl font-bold">{profileUser?.name || posts[0]?.authorName || 'User Profile'}</h1>
+              {profileUser?.bio && (
+                <p className="text-gray-600 dark:text-gray-300">{profileUser.bio}</p>
+              )}
               <div className="flex flex-wrap justify-center md:justify-start gap-4 text-sm text-gray-500">
-                <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> City</span>
+                {profileUser?.city && (
+                  <span className="flex items-center gap-1"><MapPin className="w-4 h-4" /> {profileUser.city}</span>
+                )}
                 <span className="flex items-center gap-1"><Calendar className="w-4 h-4" /> Joined 2023</span>
                 {mutuals.length > 0 && (
                   <span className="flex items-center gap-1 text-blue-600 font-medium">
@@ -128,26 +152,55 @@ export default function ProfilePage() {
                 )}
               </div>
             </div>
-            {user && user.id.toString() !== profileId && (
-              <Button 
-                onClick={handleFollowToggle} 
-                variant={isFollowing ? "outline" : "primary"}
-                className={isFollowing ? "text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300" : ""}
-              >
-                {isFollowing ? (
-                  <>
-                    <UserMinus className="w-4 h-4 mr-2" /> Unfollow
-                  </>
-                ) : (
-                  <>
-                    <UserPlus className="w-4 h-4 mr-2" /> Follow
-                  </>
-                )}
-              </Button>
-            )}
+
+            {/* Actions */}
+            <div className="flex gap-3">
+              {user && user.id.toString() === profileId ? (
+                <Button onClick={() => setIsEditModalOpen(true)} variant="outline">
+                  Edit Profile
+                </Button>
+              ) : (
+                user && (
+                  <div className="flex gap-3">
+                    <Button 
+                      onClick={handleFollowToggle} 
+                      variant={isFollowing ? "outline" : "primary"}
+                      className={isFollowing ? "text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300" : ""}
+                    >
+                      {isFollowing ? (
+                        <>
+                          <UserMinus className="w-4 h-4 mr-2" /> Unfollow
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="w-4 h-4 mr-2" /> Follow
+                        </>
+                      )}
+                    </Button>
+                    <Button 
+                      onClick={() => router.push(`/messages?user=${profileId}`)}
+                      variant="outline"
+                    >
+                      <Mail className="w-4 h-4 mr-2" /> Message
+                    </Button>
+                  </div>
+                )
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
+      
+      {profileUser && (
+        <EditProfileModal 
+          user={profileUser} 
+          isOpen={isEditModalOpen} 
+          onClose={() => setIsEditModalOpen(false)} 
+          onUpdate={(updated) => {
+            setProfileUser(updated);
+          }} 
+        />
+      )}
 
       {/* Tabs */}
       <div className="flex border-b border-gray-200 dark:border-gray-800 overflow-x-auto">

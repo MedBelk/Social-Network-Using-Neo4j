@@ -1,10 +1,18 @@
 const neo4j = require('../db/neo4j');
 const { v4: uuidv4 } = require('uuid');
+const { createNotification } = require('./notificationController');
 
 exports.createComment = async (req, res) => {
   const { userId, postId, content } = req.body;
   try {
     const commentId = uuidv4();
+    
+    // Get post author to send notification
+    const postResult = await neo4j.run(`
+      MATCH (post:Post {id: $postId})<-[:POSTED]-(author:User)
+      RETURN author.id as authorId
+    `, { postId });
+    
     const result = await neo4j.run(
       `
       MATCH (u:User {id: $userId}), (p:Post {id: $postId})
@@ -21,6 +29,14 @@ exports.createComment = async (req, res) => {
     
     const comment = result.records[0].get('c').properties;
     const user = result.records[0].get('u').properties;
+    
+    // Create notification for post author (if not commenting on own post)
+    if (postResult.records.length > 0) {
+      const authorId = postResult.records[0].get('authorId');
+      if (authorId !== userId) {
+        await createNotification(authorId, 'comment', userId, postId);
+      }
+    }
     
     res.status(201).json({
       ...comment,

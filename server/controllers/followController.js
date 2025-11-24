@@ -1,4 +1,5 @@
 const neo4j = require('../db/neo4j');
+const { createNotification } = require('./notificationController');
 
 exports.createFollow = async (req, res) => {
   const { followerId, followeeId } = req.body;
@@ -7,6 +8,10 @@ exports.createFollow = async (req, res) => {
       MATCH (follower:User {id: $followerId}), (followee:User {id: $followeeId})
       MERGE (follower)-[:FOLLOWS]->(followee)
     `, { followerId, followeeId });
+    
+    // Create notification for the followed user
+    await createNotification(followeeId, 'follow', followerId);
+    
     res.status(201).json({ message: 'Follow created successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });

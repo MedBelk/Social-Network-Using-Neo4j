@@ -55,3 +55,39 @@ exports.updateUserProfile = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+exports.searchUsers = async (req, res) => {
+  const { query } = req.query;
+  
+  if (!query || query.trim().length === 0) {
+    return res.json([]);
+  }
+  
+  try {
+    const result = await neo4j.run(`
+      MATCH (u:User)
+      WHERE toLower(u.name) CONTAINS toLower($query)
+      RETURN u
+      LIMIT 10
+    `, { query: query.trim() });
+    
+    const users = result.records.map(record => {
+      const user = record.get('u').properties;
+      const { password: _, ...userInfo } = user;
+      
+      // Convert Neo4j integers to numbers
+      if (userInfo.id && userInfo.id.low !== undefined) {
+        userInfo.id = userInfo.id.toNumber();
+      }
+      if (userInfo.age && userInfo.age.low !== undefined) {
+        userInfo.age = userInfo.age.toNumber();
+      }
+      
+      return userInfo;
+    });
+    
+    res.json(users);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};

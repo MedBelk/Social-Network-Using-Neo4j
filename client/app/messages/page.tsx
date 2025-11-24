@@ -1,0 +1,321 @@
+'use client';
+
+import { useEffect, useState, useRef } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
+import { getConversations, getMessages, sendMessage, markConversationAsRead, Conversation, Message } from '../utils/api';
+import { User, Send, Circle } from 'lucide-react';
+import { Button } from '../components/ui/Button';
+import { Card } from '../components/ui/Card';
+import { useSearchParams } from 'next/navigation';
+
+export default function MessagesPage() {
+  const { user } = useAuth();
+  const { socket, onlineUsers } = useSocket();
+  const searchParams = useSearchParams();
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [newMessage, setNewMessage] = useState('');
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  // Initial load and polling for conversations (fallback)
+  useEffect(() => {
+    if (!user) return;
+
+    const fetchConversations = () => {
+      getConversations(user.id)
+        .then(res => {
+          setConversations(res.data);
+          
+          // Check for query param to select user
+          const userIdParam = searchParams.get('user');
+          if (userIdParam && !selectedConversation) {
+            const targetConv = res.data.find(c => c.user.id.toString() === userIdParam);
+            if (targetConv) {
+              handleSelectConversation(targetConv);
+            } else {
+              // Handle new conversation case (not in list yet) - logic omitted for brevity, 
+              // ideally fetch user details and create temp conversation object
+            }
+          }
+        })
+        .catch(console.error);
+    };
+
+    fetchConversations();
+    const interval = setInterval(fetchConversations, 30000); // Poll less frequently
+    return () => clearInterval(interval);
+  }, [user, searchParams]);
+
+  // Fetch messages when conversation selected
+  useEffect(() => {
+    if (!user || !selectedConversation) return;
+
+    const fetchMessages = () => {
+      getMessages(user.id, selectedConversation.user.id)
+        .then(res => setMessages(res.data))
+        .catch(console.error);
+    };
+
+    fetchMessages();
+    
+    // Mark conversation as read
+    markConversationAsRead(user.id, selectedConversation.user.id)
+      .then(() => {
+        // Update local conversation state to read
+        setConversations(prev => prev.map(c => 
+          c.user.id === selectedConversation.user.id ? { ...c, unreadCount: 0 } : c
+        ));
+      })
+      .catch(console.error);
+      
+  }, [user, selectedConversation]);
+
+  // Socket listener for new messages
+  useEffect(() => {
+    if (socket && user) {
+      socket.on('new_message', (message: Message) => {
+        // If message belongs to current conversation, add it
+        if (selectedConversation && 
+            (message.fromUser.id === selectedConversation.user.id || 
+             message.fromUser.id === user.id)) {
+          setMessages(prev => [...prev, message]);
+          
+          // Mark as read immediately if looking at it
+          if (message.fromUser.id === selectedConversation.user.id) {
+             markConversationAsRead(user.id, selectedConversation.user.id);
+          }
+        }
+
+        // Update conversations list (move to top, update last message)
+        setConversations(prev => {
+          const otherUserId = message.fromUser.id === user.id ? message.toUser.id : message.fromUser.id;
+          const existingIndex = prev.findIndex(c => c.user.id === otherUserId);
+          
+          let newConversations = [...prev];
+          if (existingIndex >= 0) {
+            const updatedConv = {
+              ...newConversations[existingIndex],
+              lastMessage: {
+                ...newConversations[existingIndex].lastMessage,
+                content: message.content,
+                createdAt: message.createdAt,
+                read: message.read
+              },
+              unreadCount: (message.fromUser.id !== user.id && (!selectedConversation || selectedConversation.user.id !== otherUserId)) 
+                ? newConversations[existingIndex].unreadCount + 1 
+                : 0
+            };
+            newConversations.splice(existingIndex, 1);
+            newConversations.unshift(updatedConv);
+          } else {
+            // New conversation, would need to fetch user details or refetch all
+            getConversations(user.id).then(res => setConversations(res.data));
+          }
+          return newConversations;
+        });
+      });
+
+      return () => {
+        socket.off('new_message');
+      };
+    }
+  }, [socket, user, selectedConversation]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user || !selectedConversation || !newMessage.trim()) return;
+
+    try {
+      const res = await sendMessage(user.id, selectedConversation.user.id, newMessage);
+      // Optimistically add message (or wait for socket/response)
+      // Socket will handle it if we emit to self too, but usually we just add response
+      setMessages(prev => [...prev, res.data]);
+      setNewMessage('');
+      
+      // Update conversations list
+      setConversations(prev => {
+        const existingIndex = prev.findIndex(c => c.user.id === selectedConversation.user.id);
+        if (existingIndex >= 0) {
+          const updated = { 
+            ...prev[existingIndex], 
+            lastMessage: {
+              ...prev[existingIndex].lastMessage,
+              content: newMessage,
+              createdAt: new Date().toISOString(),
+              read: false
+            }
+          };
+          const newArr = [...prev];
+          newArr.splice(existingIndex, 1);
+          newArr.unshift(updated);
+          return newArr;
+        }
+        return prev;
+      });
+    } catch (error) {
+      console.error('Failed to send message:', error);
+    }
+  };
+
+  const handleSelectConversation = async (conversation: Conversation) => {
+    setSelectedConversation(conversation);
+    
+    if (user) {
+      // Mark as read and update conversation list
+      await markConversationAsRead(user.id, conversation.user.id);
+      setConversations(prev => prev.map(c => 
+        c.user.id === conversation.user.id ? { ...c, unreadCount: 0 } : c
+      ));
+    }
+  };
+
+  if (!user) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 py-6">
+        <Card className="p-6 text-center">
+          <p>Please log in to view messages</p>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 h-[calc(100vh-120px)]">
+        {/* Conversations List */}
+        <div className="md:col-span-1 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg overflow-hidden flex flex-col">
+          <div className="p-4 border-b border-gray-200 dark:border-gray-800">
+            <h2 className="text-xl font-bold">Messages</h2>
+          </div>
+          <div className="overflow-y-auto flex-1">
+            {conversations.length === 0 ? (
+              <p className="p-4 text-gray-500 text-center">No conversations yet</p>
+            ) : (
+              conversations.map(conv => (
+                <button
+                  key={conv.user.id}
+                  onClick={() => handleSelectConversation(conv)}
+                  className={`w-full p-4 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-gray-800 border-b border-gray-100 dark:border-gray-800 transition-colors ${
+                    selectedConversation?.user.id === conv.user.id ? 'bg-blue-50 dark:bg-blue-900/20' : ''
+                  }`}
+                >
+                  <div className="relative">
+                    {conv.user.profilePic ? (
+                      <img src={conv.user.profilePic} alt={conv.user.name} className="w-12 h-12 rounded-full object-cover" />
+                    ) : (
+                      <div className="w-12 h-12 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                        <User className="w-6 h-6 text-gray-500" />
+                      </div>
+                    )}
+                    {onlineUsers.has(conv.user.id.toString()) && (
+                      <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full"></span>
+                    )}
+                  </div>
+                  <div className="flex-1 min-w-0 text-left">
+                    <div className="flex justify-between items-baseline">
+                      <h3 className="font-semibold truncate">{conv.user.name}</h3>
+                      <span className="text-xs text-gray-400">
+                        {new Date(conv.lastMessage.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                    <p className={`text-sm truncate ${conv.unreadCount > 0 ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-500'}`}>
+                      {conv.lastMessage.content}
+                    </p>
+                  </div>
+                  {conv.unreadCount > 0 && (
+                    <div className="w-5 h-5 bg-blue-500 rounded-full flex items-center justify-center">
+                      <span className="text-xs text-white font-bold">{conv.unreadCount}</span>
+                    </div>
+                  )}
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Chat Area */}
+        <div className="md:col-span-2 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg overflow-hidden flex flex-col">
+          {selectedConversation ? (
+            <>
+              {/* Chat Header */}
+              <div className="p-4 border-b border-gray-200 dark:border-gray-800 flex items-center gap-3">
+                <div className="relative">
+                  {selectedConversation.user.profilePic ? (
+                    <img src={selectedConversation.user.profilePic} alt={selectedConversation.user.name} className="w-10 h-10 rounded-full object-cover" />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
+                      <User className="w-5 h-5 text-gray-500" />
+                    </div>
+                  )}
+                  {onlineUsers.has(selectedConversation.user.id.toString()) && (
+                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full"></span>
+                  )}
+                </div>
+                <div>
+                  <h3 className="font-bold">{selectedConversation.user.name}</h3>
+                  {onlineUsers.has(selectedConversation.user.id.toString()) ? (
+                    <p className="text-xs text-green-500 font-medium">Online</p>
+                  ) : (
+                    <p className="text-xs text-gray-500">Offline</p>
+                  )}
+                </div>
+              </div>
+
+              {/* Messages */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 dark:bg-gray-900/50">
+                {messages.map((msg) => {
+                  const isOwn = msg.fromUser.id === user.id;
+                  return (
+                    <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
+                      <div className={`max-w-[70%] rounded-2xl px-4 py-2 ${
+                        isOwn 
+                          ? 'bg-blue-500 text-white rounded-br-none' 
+                          : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-bl-none'
+                      }`}>
+                        <p>{msg.content}</p>
+                        <p className={`text-[10px] mt-1 ${isOwn ? 'text-blue-100' : 'text-gray-400'}`}>
+                          {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Input */}
+              <div className="p-4 border-t border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950">
+                <form onSubmit={handleSendMessage} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newMessage}
+                    onChange={(e) => setNewMessage(e.target.value)}
+                    placeholder="Type a message..."
+                    className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900"
+                  />
+                  <Button type="submit" disabled={!newMessage.trim()} className="rounded-full w-10 h-10 p-0 flex items-center justify-center">
+                    <Send className="w-5 h-5" />
+                  </Button>
+                </form>
+              </div>
+            </>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center text-gray-500">
+              <div className="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4">
+                <User className="w-8 h-8 text-gray-400" />
+              </div>
+              <p className="text-lg font-medium">Select a conversation</p>
+              <p className="text-sm">Choose a user to start chatting</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

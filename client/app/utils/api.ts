@@ -13,11 +13,18 @@ export interface User {
   email: string;
   age?: number;
   city?: string;
+  profilePic?: string;
+  coverPhoto?: string;
+  bio?: string;
 }
+
+export const updateUser = (userId: string, data: Partial<User>) =>
+  api.put<User>(`/users/${userId}`, data);
 
 export interface Post {
   id: string;
   content: string;
+  imageUrl?: string;
   date: string;
   authorId: string;
   authorName: string;
@@ -43,8 +50,109 @@ export interface LikeData {
 }
 
 
+export const createFollow = (data: FollowData) =>
+  api.post('/follows', data);
+
+export const unfollowUser = (data: FollowData) =>
+  api.post('/follows/unfollow', data);
+
+export const getMutualFollows = (userId: string | number, targetId: string | number) =>
+  api.get<User[]>(`/follows/${userId}/mutual/${targetId}`);
+
+export const likePost = (data: LikeData) =>
+  api.post('/likes', data);
+
+export const getUsers = () => api.get<User[]>('/users');
+export const getUserPosts = (userId: string | number) => api.get<Post[]>(`/posts/user/${userId}`);
+export const createPost = (data: { userId: number | string; content: string; imageUrl?: string }) => api.post<Post>('/posts', data);
+
+export const getCommentsByPost = (postId: string) => api.get<Comment[]>(`/comments/post/${postId}`);
+export const createComment = (data: { userId: number | string; postId: string; content: string }) => api.post<Comment>('/comments', data);
+
+export const getGlobalFeed = () => api.get<Post[]>('/feed/global');
+
 export const getLikesReceived = (userId: string | number) => api.get<{ liker: User; post: Post }[]>(`/likes/user/${userId}/received`);
 export const getCommentsReceived = (userId: string | number) => api.get<{ commenter: User; comment: Comment; post: Post }[]>(`/comments/user/${userId}/received`);
 
 export const checkAuth = () => api.get<User>('/auth/me');
 export const logoutUser = () => api.post('/auth/logout');
+
+export const searchUsers = (query: string) => api.get<User[]>(`/users/search?query=${encodeURIComponent(query)}`);
+
+export interface Notification {
+  id: string;
+  type: 'like' | 'comment' | 'follow';
+  message: string;
+  read: boolean;
+  createdAt: string;
+  fromUser: {
+    id: string;
+    name: string;
+    profilePic?: string;
+  } | null;
+  post?: {
+    id: string;
+    content: string;
+  } | null;
+}
+
+export const getNotifications = (userId: string | number) => api.get<Notification[]>(`/notifications/${userId}`);
+export const markNotificationAsRead = (notificationId: string) => api.put(`/notifications/${notificationId}/read`);
+
+export interface Activity {
+  type: 'posted' | 'liked' | 'commented';
+  actorId: string;
+  actorName: string;
+  actorProfilePic?: string;
+  postId: string;
+  postContent: string;
+  postAuthor?: string;
+  commentContent?: string;
+  timestamp: string;
+}
+
+export const getActivityFeed = (userId: string | number) => api.get<Activity[]>(`/activity/${userId}`);
+
+export interface Message {
+  id: string;
+  content: string;
+  createdAt: string;
+  read: boolean;
+  fromUser: {
+    id: number;
+    name: string;
+    profilePic?: string;
+  };
+  toUser: {
+    id: number;
+    name: string;
+    profilePic?: string;
+  };
+}
+
+export interface Conversation {
+  user: {
+    id: number;
+    name: string;
+    profilePic?: string;
+  };
+  lastMessage: {
+    id: string;
+    content: string;
+    createdAt: string;
+    read: boolean;
+  };
+  unreadCount: number;
+}
+
+export const sendMessage = (fromUserId: string | number, toUserId: string | number, content: string) =>
+  api.post('/messages', { fromUserId, toUserId, content });
+
+export const getConversations = (userId: string | number) =>
+  api.get<Conversation[]>(`/messages/conversations/${userId}`);
+
+export const getMessages = (userId: string | number, otherUserId: string | number) =>
+  api.get<Message[]>(`/messages/${userId}/${otherUserId}`);
+
+export const markConversationAsRead = (userId: string | number, otherUserId: string | number) =>
+  api.put(`/messages/conversation/${userId}/${otherUserId}/read`);
