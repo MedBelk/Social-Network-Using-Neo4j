@@ -59,8 +59,20 @@ export const unfollowUser = (data: FollowData) =>
 export const getMutualFollows = (userId: string | number, targetId: string | number) =>
   api.get<User[]>(`/follows/${userId}/mutual/${targetId}`);
 
+export const getFollowers = (userId: string | number) =>
+  api.get<User[]>(`/follows/${userId}/followers`);
+
+export const getFollowing = (userId: string | number) =>
+  api.get<User[]>(`/follows/${userId}/following`);
+
 export const likePost = (data: LikeData) =>
   api.post('/likes', data);
+
+export const unlikePost = (data: LikeData) =>
+  api.post('/likes/unlike', data);
+
+export const getLikesOnPost = (postId: string) =>
+  api.get<User[]>(`/likes/post/${postId}`);
 
 export const getUsers = () => api.get<User[]>('/users');
 export const getUserPosts = (userId: string | number) => api.get<Post[]>(`/posts/user/${userId}`);

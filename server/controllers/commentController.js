@@ -53,7 +53,7 @@ exports.getCommentsByPost = async (req, res) => {
   try {
     const result = await runQuery(
       `
-      MATCH (c:Comment)-[:ON]->(p:Post {id: $postId})<-[:COMMENTED]-(u:User)
+      MATCH (u:User)-[:COMMENTED]->(c:Comment)-[:ON]->(p:Post {id: $postId})
       RETURN c, u ORDER BY c.date ASC
       `,
       { postId }

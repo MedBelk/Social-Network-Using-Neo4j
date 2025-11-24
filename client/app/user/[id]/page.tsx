@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
-import { getUserPosts, getCommentsByPost, createComment, createFollow, unfollowUser, likePost, getLikesReceived, getCommentsReceived, getMutualFollows, Post, Comment, api, User as UserType } from '../../utils/api';
+import { getUserPosts, createFollow, unfollowUser, getLikesReceived, getCommentsReceived, getMutualFollows, getFollowers, getFollowing, Post, Comment, api, User as UserType } from '../../utils/api';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
@@ -11,6 +11,8 @@ import { User, Heart, MessageCircle, Calendar, MapPin, Grid, ThumbsUp, UserMinus
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import EditProfileModal from '../../components/EditProfileModal';
+import LikePost from '../../components/LikePost';
+import CommentSection from '../../components/CommentSection';
 
 export default function ProfilePage() {
   const { user } = useAuth();
@@ -23,11 +25,11 @@ export default function ProfilePage() {
   const [likesReceived, setLikesReceived] = useState<{ liker: any; post: Post }[]>([]);
   const [commentsReceived, setCommentsReceived] = useState<{ commenter: any; comment: Comment; post: Post }[]>([]);
   const [mutuals, setMutuals] = useState<any[]>([]);
+  const [followersCount, setFollowersCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
   const [profileUser, setProfileUser] = useState<UserType | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   
-  const [comments, setComments] = useState<Record<string, Comment[]>>({});
-  const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
   const [isFollowing, setIsFollowing] = useState(false);
 
   useEffect(() => {
@@ -40,6 +42,7 @@ export default function ProfilePage() {
 
       fetchPosts();
       fetchStats();
+      fetchFollowStats();
       if (user) {
         checkFollowStatus();
         fetchMutuals();
@@ -56,6 +59,11 @@ export default function ProfilePage() {
   const fetchStats = () => {
     getLikesReceived(profileId).then(res => setLikesReceived(res.data)).catch(console.error);
     getCommentsReceived(profileId).then(res => setCommentsReceived(res.data)).catch(console.error);
+  };
+
+  const fetchFollowStats = () => {
+    getFollowers(profileId).then(res => setFollowersCount(res.data.length)).catch(console.error);
+    getFollowing(profileId).then(res => setFollowingCount(res.data.length)).catch(console.error);
   };
 
   const fetchMutuals = () => {
@@ -86,37 +94,15 @@ export default function ProfilePage() {
         await createFollow({ followerId: user.id, followeeId: profileId });
         setIsFollowing(true);
       }
+      fetchFollowStats(); // Refresh stats after toggle
     } catch (err) {
       console.error(err);
     }
   };
 
-  const loadComments = (postId: string) => {
-    getCommentsByPost(postId)
-      .then(res => setComments(prev => ({ ...prev, [postId]: res.data })))
-      .catch(console.error);
-  };
 
-  const handleCommentSubmit = async (postId: string) => {
-    if (!user || !commentInputs[postId]) return;
-    try {
-      await createComment({ userId: user.id, postId, content: commentInputs[postId] });
-      setCommentInputs(prev => ({ ...prev, [postId]: '' }));
-      loadComments(postId);
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
-  const handleLike = async (postId: string) => {
-    if (!user) return;
-    try {
-      await likePost({ userId: user.id, postId });
-      alert('Liked!');
-    } catch (err) {
-      console.error(err);
-    }
-  };
+
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -150,6 +136,23 @@ export default function ProfilePage() {
                     <Users className="w-4 h-4" /> {mutuals.length} Mutual Connections
                   </span>
                 )}
+              </div>
+
+              
+              {/* Stats */}
+              <div className="flex gap-6 mt-4">
+                <div className="text-center">
+                  <span className="block font-bold text-lg">{posts.length}</span>
+                  <span className="text-xs text-gray-500 uppercase tracking-wide">Posts</span>
+                </div>
+                <div className="text-center">
+                  <span className="block font-bold text-lg">{followersCount}</span>
+                  <span className="text-xs text-gray-500 uppercase tracking-wide">Followers</span>
+                </div>
+                <div className="text-center">
+                  <span className="block font-bold text-lg">{followingCount}</span>
+                  <span className="text-xs text-gray-500 uppercase tracking-wide">Following</span>
+                </div>
               </div>
             </div>
 
@@ -262,34 +265,14 @@ export default function ProfilePage() {
                 </CardContent>
                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-4">
                   <div className="flex gap-4">
-                    <Button variant="ghost" size="sm" onClick={() => handleLike(post.id)}>
-                      <Heart className="w-4 h-4 mr-2" /> Like
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => loadComments(post.id)}>
+                    <LikePost userId={user?.id} postId={post.id} />
+                    <Button variant="ghost" size="sm">
                       <MessageCircle className="w-4 h-4 mr-2" />
-                      {comments[post.id] ? 'Refresh Comments' : 'Load Comments'}
+                      Comment
                     </Button>
                   </div>
 
-                  <div className="w-full space-y-4">
-                    {comments[post.id]?.map((comment: any) => (
-                      <div key={comment.id} className="bg-gray-50 dark:bg-gray-900 p-3 rounded-md text-sm">
-                        <span className="font-semibold text-blue-600 dark:text-blue-400">{comment.authorName}: </span>
-                        {comment.content}
-                      </div>
-                    ))}
-                    
-                    {user && (
-                      <div className="flex gap-2">
-                        <Input
-                          placeholder="Add a comment..."
-                          value={commentInputs[post.id] || ''}
-                          onChange={(e) => setCommentInputs(prev => ({ ...prev, [post.id]: e.target.value }))}
-                        />
-                        <Button size="sm" onClick={() => handleCommentSubmit(post.id)}>Post</Button>
-                      </div>
-                    )}
-                  </div>
+                  <CommentSection postId={post.id} userId={user?.id} />
                 </CardFooter>
               </Card>
             ))

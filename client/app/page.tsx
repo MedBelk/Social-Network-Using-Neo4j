@@ -2,20 +2,20 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from './context/AuthContext';
-import { createPost, likePost, createComment, getCommentsByPost, getGlobalFeed, api, Post, Comment } from './utils/api';
+import { createPost, getGlobalFeed, api, Post } from './utils/api';
 import { Button } from './components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from './components/ui/Card';
 import Link from 'next/link';
 import { Heart, MessageCircle, Send } from 'lucide-react';
 import ActivityFeed from './components/ActivityFeed';
+import LikePost from './components/LikePost';
+import CommentSection from './components/CommentSection';
 
 export default function Feed() {
   const { user } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [newPost, setNewPost] = useState('');
   const [imageUrl, setImageUrl] = useState('');
-  const [comments, setComments] = useState<{ [key: string]: Comment[] }>({});
-  const [newComment, setNewComment] = useState<{ [key: string]: string }>({});
 
   useEffect(() => {
     fetchFeed();
@@ -25,17 +25,6 @@ export default function Feed() {
     try {
       const res = await getGlobalFeed();
       setPosts(res.data);
-      // Fetch comments for each post (could be optimized)
-      res.data.forEach((post: Post) => fetchComments(post.id));
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const fetchComments = async (postId: string) => {
-    try {
-      const res = await getCommentsByPost(postId);
-      setComments(prev => ({ ...prev, [postId]: res.data }));
     } catch (err) {
       console.error(err);
     }
@@ -54,27 +43,9 @@ export default function Feed() {
     }
   };
 
-  const handleLike = async (postId: string) => {
-    if (!user) return;
-    try {
-      await likePost({ userId: user.id, postId });
-      // Ideally update local state or refetch
-      alert('Liked!');
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
-  const handleComment = async (postId: string) => {
-    if (!user || !newComment[postId]) return;
-    try {
-      await createComment({ userId: user.id, postId, content: newComment[postId] });
-      setNewComment(prev => ({ ...prev, [postId]: '' }));
-      fetchComments(postId);
-    } catch (err) {
-      console.error(err);
-    }
-  };
+
+
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6">
@@ -135,10 +106,7 @@ export default function Feed() {
                 </CardContent>
                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-4">
                   <div className="flex gap-4 w-full">
-                    <Button variant="ghost" size="sm" onClick={() => handleLike(post.id)}>
-                      <Heart className="w-4 h-4 mr-2" />
-                      Like
-                    </Button>
+                    <LikePost userId={user?.id} postId={post.id} />
                     <Button variant="ghost" size="sm">
                       <MessageCircle className="w-4 h-4 mr-2" />
                       Comment
@@ -146,28 +114,7 @@ export default function Feed() {
                   </div>
                   
                   {/* Comments Section */}
-                  <div className="w-full space-y-4">
-                    {comments[post.id]?.map((comment: any) => (
-                      <div key={comment.id} className="bg-gray-50 dark:bg-gray-900 p-3 rounded-md text-sm">
-                        <span className="font-semibold text-blue-600 dark:text-blue-400">{comment.authorName}: </span>
-                        {comment.content}
-                      </div>
-                    ))}
-                    {user && (
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          placeholder="Write a comment..."
-                          className="flex-1 px-3 py-2 border rounded-md text-sm dark:bg-gray-900 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          value={newComment[post.id] || ''}
-                          onChange={(e) => setNewComment(prev => ({ ...prev, [post.id]: e.target.value }))}
-                        />
-                        <Button size="sm" onClick={() => handleComment(post.id)} disabled={!newComment[post.id]}>
-                          Send
-                        </Button>
-                      </div>
-                    )}
-                  </div>
+                  <CommentSection postId={post.id} userId={user?.id} />
                 </CardFooter>
               </Card>
             ))}

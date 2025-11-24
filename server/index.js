@@ -52,4 +52,4 @@ app.use('/notifications', notificationRoutes);
 app.use('/activity', activityRoutes);
 app.use('/messages', messageRoutes);
 
-server.listen(4000, () => console.log('Backend server running on port 4000'));
+server.listen(5000, () => console.log('Backend server running on port 5000'));

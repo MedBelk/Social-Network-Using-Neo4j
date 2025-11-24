@@ -61,3 +61,16 @@ exports.getLikesReceivedByUser = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+exports.unlikePost = async (req, res) => {
+  const { userId, postId } = req.body;
+  try {
+    await runQuery(`
+      MATCH (user:User {id: $userId})-[r:LIKED]->(post:Post {id: $postId})
+      DELETE r
+    `, { userId, postId });
+    res.json({ message: 'Post unliked successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
