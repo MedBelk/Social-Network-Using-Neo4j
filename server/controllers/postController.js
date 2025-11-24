@@ -1,4 +1,4 @@
-const neo4j = require('../db/neo4j');
+const { runQuery } = require('../db/neo4j');
 
 const { v4: uuidv4 } = require('uuid');
 
@@ -6,7 +6,7 @@ exports.createPost = async (req, res) => {
   const { userId, content, imageUrl } = req.body;
   try {
     const id = uuidv4();
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (u:User {id: $userId})
       CREATE (u)-[:POSTED]->(p:Post {id: $id, content: $content, date: datetime(), imageUrl: $imageUrl})
       RETURN p, u
@@ -29,7 +29,7 @@ exports.createPost = async (req, res) => {
 exports.getUserPosts = async (req, res) => {
   const userId = req.params.userId;
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (u:User {id: $userId})-[:POSTED]->(p:Post)
       RETURN p, u ORDER BY p.date DESC
     `, { userId });

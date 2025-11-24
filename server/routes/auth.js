@@ -1,7 +1,7 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const session = require('express-session');
-const neo4j = require('../db/neo4j');
+const { runQuery } = require('../db/neo4j');
 const router = express.Router();
 
 const { v4: uuidv4 } = require('uuid');
@@ -12,7 +12,7 @@ router.post('/register', async (req, res) => {
   const { name, email, password, age, city, profilePic, coverPhoto, bio } = req.body;
   try {
     // Check if user already exists
-    const existing = await neo4j.run(
+    const existing = await runQuery(
       `MATCH (u:User {email: $email}) RETURN u`,
       { email }
     );
@@ -24,7 +24,7 @@ router.post('/register', async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 10);
     const id = uuidv4();
     
-    await neo4j.run(
+    await runQuery(
       `CREATE (u:User {
         id: $id, 
         name: $name, 
@@ -57,7 +57,7 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   const { email, password } = req.body;
   try {
-    const result = await neo4j.run(
+    const result = await runQuery(
       `MATCH (u:User {email: $email}) RETURN u`,
       { email }
     );
@@ -88,7 +88,7 @@ router.get('/me', async (req, res) => {
   }
   
   try {
-    const result = await neo4j.run(
+    const result = await runQuery(
       `MATCH (u:User {id: $userId}) RETURN u`,
       { userId: req.session.userId }
     );

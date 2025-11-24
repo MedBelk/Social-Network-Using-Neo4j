@@ -1,4 +1,4 @@
-const neo4j = require('../db/neo4j');
+const { runQuery } = require('../db/neo4j');
 const { v4: uuidv4 } = require('uuid');
 const { createNotification } = require('./notificationController');
 
@@ -8,12 +8,12 @@ exports.createComment = async (req, res) => {
     const commentId = uuidv4();
     
     // Get post author to send notification
-    const postResult = await neo4j.run(`
+    const postResult = await runQuery(`
       MATCH (post:Post {id: $postId})<-[:POSTED]-(author:User)
       RETURN author.id as authorId
     `, { postId });
     
-    const result = await neo4j.run(
+    const result = await runQuery(
       `
       MATCH (u:User {id: $userId}), (p:Post {id: $postId})
       CREATE (c:Comment {id: $commentId, content: $content, date: datetime()})
@@ -51,7 +51,7 @@ exports.createComment = async (req, res) => {
 exports.getCommentsByPost = async (req, res) => {
   const postId = req.params.postId;
   try {
-    const result = await neo4j.run(
+    const result = await runQuery(
       `
       MATCH (c:Comment)-[:ON]->(p:Post {id: $postId})<-[:COMMENTED]-(u:User)
       RETURN c, u ORDER BY c.date ASC
@@ -77,7 +77,7 @@ exports.getCommentsByPost = async (req, res) => {
 exports.getCommentsReceivedByUser = async (req, res) => {
   const userId = req.params.userId;
   try {
-    const result = await neo4j.run(
+    const result = await runQuery(
       `
       MATCH (commenter:User)-[:COMMENTED]->(c:Comment)-[:ON]->(p:Post)<-[:POSTED]-(user:User {id: $userId})
       RETURN commenter, c, p

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const neo4j = require('../db/neo4j');
+const { runQuery } = require('../db/neo4j');
 
 // GET /activity/:userId - Get recent activities from followed users
 router.get('/:userId', async (req, res) => {
@@ -8,7 +8,7 @@ router.get('/:userId', async (req, res) => {
   
   try {
     // Get recent posts from followed users
-    const postsResult = await neo4j.run(`
+    const postsResult = await runQuery(`
       MATCH (user:User {id: $userId})-[:FOLLOWS]->(followed:User)-[:POSTED]->(post:Post)
       RETURN 'posted' as type, followed.id as actorId, followed.name as actorName, 
              followed.profilePic as actorProfilePic, post.id as postId, 
@@ -18,7 +18,7 @@ router.get('/:userId', async (req, res) => {
     `, { userId });
     
     // Get recent likes from followed users
-    const likesResult = await neo4j.run(`
+    const likesResult = await runQuery(`
       MATCH (user:User {id: $userId})-[:FOLLOWS]->(followed:User)-[:LIKED]->(post:Post)
       MATCH (post)<-[:POSTED]-(author:User)
       RETURN 'liked' as type, followed.id as actorId, followed.name as actorName,
@@ -30,7 +30,7 @@ router.get('/:userId', async (req, res) => {
     `, { userId });
     
     // Get recent comments from followed users
-    const commentsResult = await neo4j.run(`
+    const commentsResult = await runQuery(`
       MATCH (user:User {id: $userId})-[:FOLLOWS]->(followed:User)-[:COMMENTED]->(comment:Comment)-[:ON]->(post:Post)
       MATCH (post)<-[:POSTED]-(author:User)
       RETURN 'commented' as type, followed.id as actorId, followed.name as actorName,

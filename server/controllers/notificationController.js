@@ -1,4 +1,4 @@
-const neo4j = require('../db/neo4j');
+const { runQuery } = require('../db/neo4j');
 const { v4: uuidv4 } = require('uuid');
 
 // Get all notifications for a user
@@ -6,7 +6,7 @@ exports.getNotifications = async (req, res) => {
   const { userId } = req.params;
   
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (u:User {id: $userId})-[:RECEIVED]->(n:Notification)
       OPTIONAL MATCH (n)-[:FROM_USER]->(fromUser:User)
       OPTIONAL MATCH (n)-[:ABOUT_POST]->(post:Post)
@@ -39,7 +39,7 @@ exports.markAsRead = async (req, res) => {
   const { notificationId } = req.params;
   
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (n:Notification {id: $notificationId})
       SET n.read = true
       RETURN n
@@ -99,7 +99,7 @@ exports.createNotification = async (userId, type, fromUserId, postId = null) => 
     
     query += ' RETURN n';
     
-    await neo4j.run(query, params);
+    await runQuery(query, params);
     
     // Emit socket event
     try {

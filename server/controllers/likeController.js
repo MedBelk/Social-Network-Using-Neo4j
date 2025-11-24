@@ -1,16 +1,16 @@
-const neo4j = require('../db/neo4j');
+const { runQuery } = require('../db/neo4j');
 const { createNotification } = require('./notificationController');
 
 exports.createLike = async (req, res) => {
   const { userId, postId } = req.body;
   try {
     // Get post author to send notification
-    const postResult = await neo4j.run(`
+    const postResult = await runQuery(`
       MATCH (post:Post {id: $postId})<-[:POSTED]-(author:User)
       RETURN author.id as authorId
     `, { postId });
     
-    await neo4j.run(`
+    await runQuery(`
       MATCH (user:User {id: $userId}), (post:Post {id: $postId})
       MERGE (user)-[:LIKED]->(post)
     `, { userId, postId });
@@ -32,7 +32,7 @@ exports.createLike = async (req, res) => {
 exports.getLikesOnPost = async (req, res) => {
   const postId = req.params.postId;
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (user:User)-[:LIKED]->(post:Post {id: $postId})
       RETURN user
     `, { postId });
@@ -46,7 +46,7 @@ exports.getLikesOnPost = async (req, res) => {
 exports.getLikesReceivedByUser = async (req, res) => {
   const userId = req.params.userId;
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (liker:User)-[:LIKED]->(post:Post)<-[:POSTED]-(user:User {id: $userId})
       RETURN liker, post
       ORDER BY post.date DESC

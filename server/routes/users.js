@@ -7,6 +7,7 @@ const authMiddleware = require('../middleware/authMiddleware');
 router.post('/', userController.createUser);
 router.get('/', userController.getUsers);
 router.get('/search', userController.searchUsers);
-router.put('/:userId', authMiddleware, userController.updateUserProfile);
+router.get('/:id', userController.getUser);
+router.put('/:id', authMiddleware, userController.updateUser);
 
 module.exports = router;

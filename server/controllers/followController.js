@@ -1,10 +1,10 @@
-const neo4j = require('../db/neo4j');
+const { runQuery } = require('../db/neo4j');
 const { createNotification } = require('./notificationController');
 
 exports.createFollow = async (req, res) => {
   const { followerId, followeeId } = req.body;
   try {
-    await neo4j.run(`
+    await runQuery(`
       MATCH (follower:User {id: $followerId}), (followee:User {id: $followeeId})
       MERGE (follower)-[:FOLLOWS]->(followee)
     `, { followerId, followeeId });
@@ -21,7 +21,7 @@ exports.createFollow = async (req, res) => {
 exports.getFollowers = async (req, res) => {
   const userId = req.params.userId;
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (follower:User)-[:FOLLOWS]->(user:User {id: $userId})
       RETURN follower
     `, { userId });
@@ -35,7 +35,7 @@ exports.getFollowers = async (req, res) => {
 exports.getFollowing = async (req, res) => {
   const userId = req.params.userId;
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (user:User {id: $userId})-[:FOLLOWS]->(followee:User)
       RETURN followee
     `, { userId });
@@ -49,7 +49,7 @@ exports.getFollowing = async (req, res) => {
 exports.unfollowUser = async (req, res) => {
   const { followerId, followeeId } = req.body;
   try {
-    await neo4j.run(`
+    await runQuery(`
       MATCH (follower:User {id: $followerId})-[r:FOLLOWS]->(followee:User {id: $followeeId})
       DELETE r
     `, { followerId, followeeId });
@@ -66,7 +66,7 @@ exports.getMutualFollows = async (req, res) => {
     // Or users that follow BOTH? Usually "mutual friends" means "I follow them, they follow me" OR "We both follow X".
     // User asked for "friends in common". In a directed graph (Twitter style), this usually means "We both follow these people".
     // Let's implement "We both follow X".
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (user:User {id: $userId})-[:FOLLOWS]->(mutual:User)<-[:FOLLOWS]-(target:User {id: $targetId})
       RETURN mutual
     `, { userId, targetId });

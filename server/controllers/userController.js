@@ -1,9 +1,9 @@
-const neo4j = require('../db/neo4j');
+const { runQuery } = require('../db/neo4j');
 
 exports.createUser = async (req, res) => {
   const { id, name, email, age, city } = req.body;
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       CREATE (u:User {id: $id, name: $name, email: $email, age: $age, city: $city})
       RETURN u
     `, { id, name, email, age, city });
@@ -15,7 +15,7 @@ exports.createUser = async (req, res) => {
 
 exports.getUsers = async (req, res) => {
   try {
-    const result = await neo4j.run('MATCH (u:User) RETURN u LIMIT 20');
+    const result = await runQuery('MATCH (u:User) RETURN u LIMIT 20');
     const users = result.records.map(record => record.get('u').properties);
     res.json(users);
   } catch (err) {
@@ -23,34 +23,41 @@ exports.getUsers = async (req, res) => {
   }
 };
 
-exports.updateUserProfile = async (req, res) => {
-  const { userId } = req.params;
-  const { name, city, age, profilePic, coverPhoto, bio } = req.body;
-  
-  // Ensure user can only update their own profile (check session)
-  // For now, assuming authMiddleware protects this route and checks session vs userId if needed,
-  // or we trust the caller if it's an internal API. 
-  // Ideally: if (req.session.userId !== userId) return res.status(403)...
-  
+exports.getUser = async (req, res) => {
+  const { id } = req.params;
   try {
-    const result = await neo4j.run(`
-      MATCH (u:User {id: $userId})
-      SET u.name = COALESCE($name, u.name),
-          u.city = COALESCE($city, u.city),
-          u.age = COALESCE($age, u.age),
-          u.profilePic = COALESCE($profilePic, u.profilePic),
-          u.coverPhoto = COALESCE($coverPhoto, u.coverPhoto),
-          u.bio = COALESCE($bio, u.bio)
-      RETURN u
-    `, { userId, name, city, age, profilePic, coverPhoto, bio });
-    
+    const result = await runQuery('MATCH (u:User {id: $id}) RETURN u', { id });
     if (result.records.length === 0) {
       return res.status(404).json({ error: 'User not found' });
     }
     
     const user = result.records[0].get('u').properties;
-    const { password: _, ...userInfo } = user;
-    res.json(userInfo);
+    const { password: _, ...userWithoutPassword } = user;
+    res.json(userWithoutPassword);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.updateUser = async (req, res) => {
+  const { id } = req.params;
+  const updates = req.body;
+  
+  try {
+    const setClauses = Object.keys(updates)
+      .map(key => `u.${key} = $${key}`)
+      .join(', ');
+    
+    const result = await runQuery(
+      `MATCH (u:User {id: $id}) SET ${setClauses} RETURN u`,
+      { id, ...updates }
+    );
+    
+    if (result.records.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    res.json(result.records[0].get('u').properties);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -64,7 +71,7 @@ exports.searchUsers = async (req, res) => {
   }
   
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (u:User)
       WHERE toLower(u.name) CONTAINS toLower($query)
       RETURN u

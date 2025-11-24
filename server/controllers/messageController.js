@@ -1,4 +1,4 @@
-const neo4j = require('../db/neo4j');
+const { runQuery } = require('../db/neo4j');
 const { v4: uuidv4 } = require('uuid');
 
 // Send a message
@@ -7,7 +7,7 @@ exports.sendMessage = async (req, res) => {
   
   try {
     const messageId = uuidv4();
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (from:User {id: $fromUserId}), (to:User {id: $toUserId})
       CREATE (m:Message {
         id: $messageId,
@@ -59,7 +59,7 @@ exports.getConversations = async (req, res) => {
   const { userId } = req.params;
   
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (user:User {id: $userId})
       OPTIONAL MATCH (user)-[:SENT|TO]-(m:Message)-[:SENT|TO]-(other:User)
       WHERE other.id <> $userId
@@ -107,7 +107,7 @@ exports.getMessages = async (req, res) => {
   const { userId, otherUserId } = req.params;
   
   try {
-    const result = await neo4j.run(`
+    const result = await runQuery(`
       MATCH (user:User {id: $userId}), (other:User {id: $otherUserId})
       OPTIONAL MATCH (m:Message)
       WHERE (exists((user)-[:SENT]->(m)-[:TO]->(other)) OR exists((other)-[:SENT]->(m)-[:TO]->(user)))
@@ -144,7 +144,7 @@ exports.markAsRead = async (req, res) => {
   const { messageId } = req.params;
   
   try {
-    await neo4j.run(`
+    await runQuery(`
       MATCH (m:Message {id: $messageId})
       SET m.read = true
       RETURN m
@@ -162,7 +162,7 @@ exports.markConversationAsRead = async (req, res) => {
   const { userId, otherUserId } = req.params;
   
   try {
-    await neo4j.run(`
+    await runQuery(`
       MATCH (other:User {id: $otherUserId})-[:SENT]->(m:Message)-[:TO]->(user:User {id: $userId})
       SET m.read = true
     `, { userId, otherUserId });

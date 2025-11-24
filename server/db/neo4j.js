@@ -1,19 +1,18 @@
 const neo4j = require('neo4j-driver');
 
 const driver = neo4j.driver(
-  'bolt://localhost:7687',
-  neo4j.auth.basic('neo4j', 'bdaminiprojet')
+  "neo4j+s://f91f87b7.databases.neo4j.io",
+  neo4j.auth.basic("neo4j", "lTqnab7sQx1ejwIPPFshlNm4vDa2f6IwcwjG9GigwdA")  // Aura password
 );
 
-// Helper to run queries easily without manually managing sessions in every controller
-driver.run = async (query, params) => {
+// Safe helper function
+async function runQuery(query, params = {}) {
   const session = driver.session();
   try {
-    const result = await session.run(query, params);
-    return result;
+    return await session.run(query, params);
   } finally {
     await session.close();
   }
-};
+}
 
-module.exports = driver;
+module.exports = { driver, runQuery };
