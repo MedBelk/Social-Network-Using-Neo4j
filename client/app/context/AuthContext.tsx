@@ -1,33 +1,45 @@
 'use client';
 
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+
+import { checkAuth, logoutUser } from '../utils/api';
 
 interface AuthContextType {
-  userId: number | null;
-  userName: string | null;
-  login: (userId: number, userName: string) => void;
+  user: { id: number; name: string; email: string } | null;
+  login: (user: { id: number; name: string; email: string }) => void;
   logout: () => void;
+  loading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [userId, setUserId] = useState<number | null>(null);
-  const [userName, setUserName] = useState<string | null>(null);
+  const [user, setUser] = useState<{ id: number; name: string; email: string } | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const login = (id: number, name: string) => {
-    setUserId(id);
-    setUserName(name);
+  useEffect(() => {
+    checkAuth()
+      .then(res => setUser(res.data))
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const login = (userData: { id: number; name: string; email: string }) => {
+    setUser(userData);
   };
 
-  const logout = () => {
-    setUserId(null);
-    setUserName(null);
+  const logout = async () => {
+    try {
+      await logoutUser();
+      setUser(null);
+    } catch (error) {
+      console.error('Logout failed', error);
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ userId, userName, login, logout }}>
-      {children}
+    <AuthContext.Provider value={{ user, login, logout, loading }}>
+      {!loading && children}
     </AuthContext.Provider>
   );
 }

@@ -2,6 +2,40 @@ const express = require('express');
 const router = express.Router();
 const driver = require('../db/neo4j'); // renamed for clarity
 
+// GET /feed/global
+router.get('/global', async (req, res) => {
+  const session = driver.session();
+
+  try {
+    const result = await session.run(
+      `
+      MATCH (user:User)-[:POSTED]->(post:Post)
+      RETURN post, user
+      ORDER BY post.date DESC
+      `
+    );
+
+    await session.close();
+
+    const feedPosts = result.records.map(record => {
+      const post = record.get('post').properties;
+      const user = record.get('user').properties;
+      return {
+        id: post.id,
+        content: post.content,
+        date: new Date(post.date).toISOString(), // Convert Neo4j date to ISO string
+        authorId: user.id.toString(),
+        authorName: user.name,
+      };
+    });
+
+    res.json(feedPosts);
+  } catch (err) {
+    console.error('Global feed fetch error:', err);
+    res.status(500).json({ error: 'Failed to fetch global feed' });
+  }
+});
+
 // GET /feed/:userId
 router.get('/:userId', async (req, res) => {
   const session = driver.session(); // Create session from driver
@@ -27,8 +61,8 @@ router.get('/:userId', async (req, res) => {
       return {
         id: post.id,
         content: post.content,
-        date: post.date,
-        authorId: followed.id,
+        date: new Date(post.date).toISOString(), // Convert Neo4j date to ISO string
+        authorId: followed.id.toString(),
         authorName: followed.name,
       };
     });

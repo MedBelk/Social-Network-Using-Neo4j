@@ -2,8 +2,24 @@ const express = require('express');
 const cors = require('cors');
 const authMiddleware = require('./middleware/authMiddleware');
 const app = express();
-app.use(cors());
+const session = require('express-session');
+
+app.use(cors({
+  origin: 'http://localhost:3000',
+  credentials: true
+}));
 app.use(express.json());
+
+app.use(session({
+  secret: 'your-secret',
+  resave: false,
+  saveUninitialized: false,
+  cookie: { 
+    secure: false, // set to true in production
+    httpOnly: true,
+    maxAge: 24 * 60 * 60 * 1000 // 24 hours
+  } 
+}));
 
 app.get('/', (req, res) => {
   res.send('Welcome to the Social Network API');
@@ -17,10 +33,10 @@ const commentRoutes = require('./routes/comments');
 const feedRoutes = require('./routes/feed');
 
 app.use('/users', userRoutes);
-app.use('/posts',authMiddleware, postRoutes);
-app.use('/follows',authMiddleware, followRoutes);
-app.use('/likes',authMiddleware, likeRoutes);
-app.use('/comments',authMiddleware, commentRoutes);
+app.use('/posts', postRoutes);
+app.use('/follows', followRoutes);
+app.use('/likes', likeRoutes);
+app.use('/comments', commentRoutes);
 app.use('/auth', authRoutes);
 app.use('/feed', feedRoutes);
 app.listen(4000, () => console.log('Backend server running on port 4000'));

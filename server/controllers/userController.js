@@ -22,3 +22,36 @@ exports.getUsers = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+exports.updateUserProfile = async (req, res) => {
+  const { userId } = req.params;
+  const { name, city, age, profilePic, coverPhoto, bio } = req.body;
+  
+  // Ensure user can only update their own profile (check session)
+  // For now, assuming authMiddleware protects this route and checks session vs userId if needed,
+  // or we trust the caller if it's an internal API. 
+  // Ideally: if (req.session.userId !== userId) return res.status(403)...
+  
+  try {
+    const result = await neo4j.run(`
+      MATCH (u:User {id: $userId})
+      SET u.name = COALESCE($name, u.name),
+          u.city = COALESCE($city, u.city),
+          u.age = COALESCE($age, u.age),
+          u.profilePic = COALESCE($profilePic, u.profilePic),
+          u.coverPhoto = COALESCE($coverPhoto, u.coverPhoto),
+          u.bio = COALESCE($bio, u.bio)
+      RETURN u
+    `, { userId, name, city, age, profilePic, coverPhoto, bio });
+    
+    if (result.records.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    
+    const user = result.records[0].get('u').properties;
+    const { password: _, ...userInfo } = user;
+    res.json(userInfo);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};

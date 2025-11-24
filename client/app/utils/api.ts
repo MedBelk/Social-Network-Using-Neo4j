@@ -2,6 +2,11 @@ import axios from 'axios';
 
 const API_BASE_URL = 'http://localhost:4000';
 
+export const api = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true
+});
+
 export interface User {
   id: number;
   name: string;
@@ -14,35 +19,32 @@ export interface Post {
   id: string;
   content: string;
   date: string;
+  authorId: string;
+  authorName: string;
 }
 
 export interface Comment {
   id: string;
   content: string;
   date: string;
+  authorId: string;
+  authorName: string;
 }
 // Add these to your existing api.ts file
 
 export interface FollowData {
-  followerId: number;
-  followeeId: number;
+  followerId: number | string;
+  followeeId: number | string;
 }
 
 export interface LikeData {
-  userId: number;
+  userId: number | string;
   postId: string;
 }
 
-export const createFollow = (data: FollowData) =>
-  axios.post(`${API_BASE_URL}/follows`, data);
 
-export const likePost = (data: LikeData) =>
-  axios.post(`${API_BASE_URL}/likes`, data);
+export const getLikesReceived = (userId: string | number) => api.get<{ liker: User; post: Post }[]>(`/likes/user/${userId}/received`);
+export const getCommentsReceived = (userId: string | number) => api.get<{ commenter: User; comment: Comment; post: Post }[]>(`/comments/user/${userId}/received`);
 
-
-export const getUsers = () => axios.get<User[]>(`${API_BASE_URL}/users`);
-export const getUserPosts = (userId: number) => axios.get<Post[]>(`${API_BASE_URL}/posts/user/${userId}`);
-export const createPost = (data: { userId: number; content: string }) => axios.post<Post>(`${API_BASE_URL}/posts`, data);
-
-export const getCommentsByPost = (postId: string) => axios.get<Comment[]>(`${API_BASE_URL}/comments/post/${postId}`);
-export const createComment = (data: { userId: number; postId: string; content: string }) => axios.post<Comment>(`${API_BASE_URL}/comments`, data);
+export const checkAuth = () => api.get<User>('/auth/me');
+export const logoutUser = () => api.post('/auth/logout');

@@ -26,3 +26,22 @@ exports.getLikesOnPost = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+exports.getLikesReceivedByUser = async (req, res) => {
+  const userId = req.params.userId;
+  try {
+    const result = await neo4j.run(`
+      MATCH (liker:User)-[:LIKED]->(post:Post)<-[:POSTED]-(user:User {id: $userId})
+      RETURN liker, post
+      ORDER BY post.date DESC
+    `, { userId });
+    
+    const likes = result.records.map(record => ({
+      liker: record.get('liker').properties,
+      post: record.get('post').properties
+    }));
+    res.json(likes);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};

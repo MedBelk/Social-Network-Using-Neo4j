@@ -1,25 +1,19 @@
 import { ReactNode } from 'react';
 import { AuthProvider } from './context/AuthContext';
-import LogoutButton from './components/LogoutButton';
+import Navbar from './components/Navbar';
+import './globals.css';
 
 export default function RootLayout({ children }: { children: ReactNode })  {
 
   return (
     <html lang="en">
-      <body>
-        <header>
-          <h1>Social Network</h1>
-          <nav>
-            <a href="/">Home</a>
-          </nav>
-        </header>
-        <main>
-            <AuthProvider>
-                <nav>
-            <LogoutButton />
-          </nav>
-              {children}</AuthProvider>
+      <body className="bg-gray-50 dark:bg-gray-900 min-h-screen">
+        <AuthProvider>
+          <Navbar />
+          <main className="container mx-auto px-4 py-8">
+            {children}
           </main>
+        </AuthProvider>
       </body>
     </html>
   );

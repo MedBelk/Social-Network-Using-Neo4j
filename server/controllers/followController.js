@@ -40,3 +40,34 @@ exports.getFollowing = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+exports.unfollowUser = async (req, res) => {
+  const { followerId, followeeId } = req.body;
+  try {
+    await neo4j.run(`
+      MATCH (follower:User {id: $followerId})-[r:FOLLOWS]->(followee:User {id: $followeeId})
+      DELETE r
+    `, { followerId, followeeId });
+    res.json({ message: 'Unfollowed successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getMutualFollows = async (req, res) => {
+  const { userId, targetId } = req.params;
+  try {
+    // Users that BOTH userId AND targetId follow (Mutual Connections / Friends in common context)
+    // Or users that follow BOTH? Usually "mutual friends" means "I follow them, they follow me" OR "We both follow X".
+    // User asked for "friends in common". In a directed graph (Twitter style), this usually means "We both follow these people".
+    // Let's implement "We both follow X".
+    const result = await neo4j.run(`
+      MATCH (user:User {id: $userId})-[:FOLLOWS]->(mutual:User)<-[:FOLLOWS]-(target:User {id: $targetId})
+      RETURN mutual
+    `, { userId, targetId });
+    const mutuals = result.records.map(record => record.get('mutual').properties);
+    res.json(mutuals);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
