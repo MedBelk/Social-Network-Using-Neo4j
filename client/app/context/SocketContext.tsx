@@ -31,7 +31,15 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         newSocket.emit('join', user.id);
       });
 
+      // Receive initial list of online users
+      newSocket.on('online_users', (userIds: (string | number)[]) => {
+        console.log('Received online users:', userIds);
+        setOnlineUsers(new Set(userIds.map(id => id.toString())));
+      });
+
+      // Listen for user status changes
       newSocket.on('user_status', ({ userId, status }: { userId: string | number, status: 'online' | 'offline' }) => {
+        console.log('User status changed:', userId, status);
         setOnlineUsers(prev => {
           const newSet = new Set(prev);
           const idStr = userId.toString();

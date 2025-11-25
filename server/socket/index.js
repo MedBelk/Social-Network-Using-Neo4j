@@ -20,7 +20,11 @@ module.exports = {
         userSockets.set(userId, socket.id);
         console.log(`User ${userId} mapped to socket ${socket.id}`);
         
-        // Broadcast user online status
+        // Send current online users to the newly connected user
+        const onlineUserIds = Array.from(userSockets.keys());
+        socket.emit('online_users', onlineUserIds);
+        
+        // Broadcast to all other users that this user is now online
         socket.broadcast.emit('user_status', { userId, status: 'online' });
       });
 
@@ -39,6 +43,7 @@ module.exports = {
         }
 
         if (disconnectedUserId) {
+          // Broadcast to all users that this user is now offline
           io.emit('user_status', { userId: disconnectedUserId, status: 'offline' });
         }
       });
@@ -60,5 +65,9 @@ module.exports = {
   
   isUserOnline: (userId) => {
     return userSockets.has(userId);
+  },
+  
+  getOnlineUsers: () => {
+    return Array.from(userSockets.keys());
   }
 };

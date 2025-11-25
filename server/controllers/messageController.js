@@ -34,14 +34,21 @@ exports.sendMessage = async (req, res) => {
       toUser: { id: to.id, name: to.name, profilePic: to.profilePic }
     };
 
-    // Emit socket event
+    // Emit socket event to both sender and recipient
     try {
       const socketHandler = require('../socket');
       const io = socketHandler.getIO();
-      const socketId = socketHandler.getUserSocket(toUserId);
       
-      if (socketId) {
-        io.to(socketId).emit('new_message', responseMessage);
+      // Send to recipient
+      const recipientSocketId = socketHandler.getUserSocket(toUserId);
+      if (recipientSocketId) {
+        io.to(recipientSocketId).emit('new_message', responseMessage);
+      }
+      
+      // Send to sender (so they see it in real-time too)
+      const senderSocketId = socketHandler.getUserSocket(fromUserId);
+      if (senderSocketId) {
+        io.to(senderSocketId).emit('new_message', responseMessage);
       }
     } catch (socketErr) {
       console.error('Socket emission error:', socketErr);

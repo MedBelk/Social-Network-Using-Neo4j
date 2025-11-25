@@ -123,13 +123,19 @@ export default function MessagesPage() {
           return;
         }
         
-        // If message belongs to current conversation, add it
+        // If message belongs to current conversation, add it (if not already present)
         if (selectedConversation && 
             (message.fromUser.id === selectedConversation.user.id || 
-             message.fromUser.id === user.id)) {
-          setMessages(prev => [...prev, message]);
+             message.toUser.id === selectedConversation.user.id)) {
+          setMessages(prev => {
+            // Check if message already exists to prevent duplicates
+            if (prev.some(m => m.id === message.id)) {
+              return prev;
+            }
+            return [...prev, message];
+          });
           
-          // Mark as read immediately if looking at it
+          // Mark as read immediately if looking at it and it's from the other user
           if (message.fromUser.id === selectedConversation.user.id) {
              markConversationAsRead(user.id, selectedConversation.user.id);
           }
@@ -182,15 +188,11 @@ export default function MessagesPage() {
       const res = await sendMessage(user.id, selectedConversation.user.id, newMessage);
       console.log('Send message response:', res.data);
       
-      // Validate response has required fields before adding
-      if (res.data && res.data.fromUser && res.data.toUser) {
-        setMessages(prev => [...prev, res.data]);
-      } else {
-        console.error('Invalid message response:', res.data);
-      }
+      // Don't add message locally - the socket event will handle it
+      // This prevents duplicates and ensures both sender and receiver see the message via socket
       setNewMessage('');
       
-      // Update conversations list
+      // Update conversations list (for last message preview)
       setConversations(prev => {
         const existingIndex = prev.findIndex(c => c.user.id === selectedConversation.user.id);
         if (existingIndex >= 0) {
