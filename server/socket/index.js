@@ -1,7 +1,7 @@
 const socketIO = require('socket.io');
 
 let io;
-const userSockets = new Map(); // Map<userId, socketId>
+const userSockets = new Map(); // Map<userId (string), socketId>
 
 module.exports = {
   init: (server) => {
@@ -17,15 +17,18 @@ module.exports = {
 
       // User joins with their ID
       socket.on('join', (userId) => {
-        userSockets.set(userId, socket.id);
-        console.log(`User ${userId} mapped to socket ${socket.id}`);
+        // Ensure userId is a string for consistent mapping
+        const userIdStr = String(userId);
+        userSockets.set(userIdStr, socket.id);
+        console.log(`User ${userId} (type: ${typeof userId}) mapped to socket ${socket.id} as string key "${userIdStr}"`);
+        console.log('Current userSockets map keys:', Array.from(userSockets.keys()));
         
         // Send current online users to the newly connected user
         const onlineUserIds = Array.from(userSockets.keys());
         socket.emit('online_users', onlineUserIds);
         
         // Broadcast to all other users that this user is now online
-        socket.broadcast.emit('user_status', { userId, status: 'online' });
+        socket.broadcast.emit('user_status', { userId: userIdStr, status: 'online' });
       });
 
       // Handle disconnection
@@ -43,6 +46,7 @@ module.exports = {
         }
 
         if (disconnectedUserId) {
+          console.log(`User ${disconnectedUserId} disconnected`);
           // Broadcast to all users that this user is now offline
           io.emit('user_status', { userId: disconnectedUserId, status: 'offline' });
         }
@@ -60,11 +64,14 @@ module.exports = {
   },
 
   getUserSocket: (userId) => {
-    return userSockets.get(userId);
+    // Ensure lookup uses string key
+    const socketId = userSockets.get(String(userId));
+    console.log(`Looking up socket for user ${userId} (as "${String(userId)}"): ${socketId ? 'Found' : 'Not Found'}`);
+    return socketId;
   },
   
   isUserOnline: (userId) => {
-    return userSockets.has(userId);
+    return userSockets.has(String(userId));
   },
   
   getOnlineUsers: () => {

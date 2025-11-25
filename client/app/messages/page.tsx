@@ -116,35 +116,53 @@ export default function MessagesPage() {
   // Socket listener for new messages
   useEffect(() => {
     if (socket && user) {
-      socket.on('new_message', (message: Message) => {
+      console.log('Setting up socket listener for new_message');
+      
+      const handleNewMessage = (message: Message) => {
+        console.log('Socket received new_message:', message);
+        
         // Validate message has required fields
         if (!message.fromUser || !message.toUser) {
           console.error('Received invalid message:', message);
           return;
         }
         
+        // Helper to compare IDs safely
+        const isSameId = (id1: string | number, id2: string | number) => 
+          String(id1) === String(id2);
+        
+        const currentUserId = String(user.id);
+        const fromUserId = String(message.fromUser.id);
+        const toUserId = String(message.toUser.id);
+        
         // If message belongs to current conversation, add it (if not already present)
-        if (selectedConversation && 
-            (message.fromUser.id === selectedConversation.user.id || 
-             message.toUser.id === selectedConversation.user.id)) {
-          setMessages(prev => {
-            // Check if message already exists to prevent duplicates
-            if (prev.some(m => m.id === message.id)) {
-              return prev;
-            }
-            return [...prev, message];
-          });
+        if (selectedConversation) {
+          const selectedUserId = String(selectedConversation.user.id);
           
-          // Mark as read immediately if looking at it and it's from the other user
-          if (message.fromUser.id === selectedConversation.user.id) {
-             markConversationAsRead(user.id, selectedConversation.user.id);
+          if (isSameId(fromUserId, selectedUserId) || isSameId(toUserId, selectedUserId)) {
+            console.log('Message belongs to current conversation, adding to list');
+            setMessages(prev => {
+              // Check if message already exists to prevent duplicates
+              if (prev.some(m => String(m.id) === String(message.id))) {
+                console.log('Duplicate message ignored');
+                return prev;
+              }
+              return [...prev, message];
+            });
+            
+            // Mark as read immediately if looking at it and it's from the other user
+            if (isSameId(fromUserId, selectedUserId)) {
+               markConversationAsRead(user.id, selectedConversation.user.id);
+            }
           }
         }
 
         // Update conversations list (move to top, update last message)
         setConversations(prev => {
-          const otherUserId = message.fromUser.id === user.id ? message.toUser.id : message.fromUser.id;
-          const existingIndex = prev.findIndex(c => c.user.id === otherUserId);
+          const otherUserId = isSameId(fromUserId, currentUserId) ? toUserId : fromUserId;
+          const existingIndex = prev.findIndex(c => isSameId(c.user.id, otherUserId));
+          
+          console.log(`Updating conversation for user ${otherUserId}, found at index ${existingIndex}`);
           
           let newConversations = [...prev];
           if (existingIndex >= 0) {
@@ -156,7 +174,7 @@ export default function MessagesPage() {
                 createdAt: message.createdAt,
                 read: message.read
               },
-              unreadCount: (message.fromUser.id !== user.id && (!selectedConversation || selectedConversation.user.id !== otherUserId)) 
+              unreadCount: (!isSameId(fromUserId, currentUserId) && (!selectedConversation || !isSameId(selectedConversation.user.id, otherUserId))) 
                 ? newConversations[existingIndex].unreadCount + 1 
                 : 0
             };
@@ -164,14 +182,17 @@ export default function MessagesPage() {
             newConversations.unshift(updatedConv);
           } else {
             // New conversation, would need to fetch user details or refetch all
+            console.log('New conversation started, refetching all conversations');
             getConversations(user.id).then(res => setConversations(res.data));
           }
           return newConversations;
         });
-      });
+      };
+
+      socket.on('new_message', handleNewMessage);
 
       return () => {
-        socket.off('new_message');
+        socket.off('new_message', handleNewMessage);
       };
     }
   }, [socket, user, selectedConversation]);

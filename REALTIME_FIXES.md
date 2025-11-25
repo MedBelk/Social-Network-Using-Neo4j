@@ -14,18 +14,17 @@
 - Updated the client to rely solely on socket events for message updates (removed local state update on send)
 - Added duplicate prevention logic to ensure messages appear only once
 
-### 2. **Online/Offline Status Always Showing Offline** ✅
-**Problem**: All users appeared offline even when they were connected.
+### 3. **Type Mismatch Preventing Real-Time Updates** ✅
+**Problem**: Real-time updates were still not appearing even after the initial fix.
 
 **Root Cause**:
-- When a user connected, the server only broadcast their status to OTHER users
-- The connecting user never received the list of currently online users
-- The `onlineUsers` Set was only updated when status changes occurred, not on initial connection
+- **Server**: `userSockets` Map was using mixed types (numbers vs strings) for keys. If a user joined with ID `123` (number) but the message controller looked up `"123"` (string), it failed to find the socket.
+- **Client**: The comparison `message.fromUser.id === selectedConversation.user.id` was failing because one was a number and the other a string.
 
 **Solution**:
-- Server now sends `online_users` event to newly connected users with the list of all currently online user IDs
-- Client listens for `online_users` event and initializes the `onlineUsers` Set
-- Server continues to broadcast `user_status` changes to all users when someone connects/disconnects
+- **Server**: Forced all User IDs to strings in `server/socket/index.js` when setting/getting from the Map.
+- **Client**: Added `isSameId` helper in `client/app/messages/page.tsx` to safely compare IDs by converting to strings first.
+- **Logging**: Added detailed debug logs to trace socket events.
 
 ## Files Modified
 
@@ -33,6 +32,7 @@
 1. **`server/socket/index.js`**
    - Added `online_users` emission when a user connects
    - Added `getOnlineUsers()` method
+   - **NEW**: Forced string conversion for all User IDs to ensure consistent mapping
    - Enhanced logging and comments
 
 2. **`server/controllers/messageController.js`**
@@ -48,6 +48,8 @@
 2. **`client/app/messages/page.tsx`**
    - Removed local message state update on send
    - Added duplicate prevention in socket listener
+   - **NEW**: Added `isSameId` helper for safe ID comparison
+   - **NEW**: Added debug logging for socket events
    - Fixed message filtering logic for current conversation
    - Relies entirely on socket events for message display
 
