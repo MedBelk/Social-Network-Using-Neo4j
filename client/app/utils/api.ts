@@ -1,11 +1,22 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:5000';
+export const API_BASE_URL = 'http://localhost:5000';
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true
 });
+
+// Helper function to get media URL
+// Images are now stored as base64 data URLs in the database
+export const getMediaUrl = (path?: string) => {
+  if (!path) return '';
+  // If it's already a data URL or absolute URL, return as is
+  if (path.startsWith('data:') || path.startsWith('http')) return path;
+  // Legacy support for file paths (if any old data exists)
+  if (path.startsWith('/')) return `${API_BASE_URL}${path}`;
+  return `${API_BASE_URL}/${path}`;
+};
 
 export interface User {
   id: number;

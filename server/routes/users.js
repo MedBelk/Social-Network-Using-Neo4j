@@ -8,6 +8,11 @@ router.post('/', userController.createUser);
 router.get('/', userController.getUsers);
 router.get('/search', userController.searchUsers);
 router.get('/:id', userController.getUser);
-router.put('/:id', authMiddleware, userController.updateUser);
+const upload = require('../middleware/upload');
+
+router.put('/:id', authMiddleware, upload.fields([
+  { name: 'profilePic', maxCount: 1 },
+  { name: 'coverPhoto', maxCount: 1 }
+]), userController.updateUser);
 
 module.exports = router;

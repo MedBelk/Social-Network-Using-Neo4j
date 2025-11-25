@@ -22,6 +22,8 @@ export default function EditProfileModal({ user, isOpen, onClose, onUpdate }: Ed
     profilePic: user.profilePic || '',
     coverPhoto: user.coverPhoto || '',
   });
+  const [profilePicFile, setProfilePicFile] = useState<File | null>(null);
+  const [coverPhotoFile, setCoverPhotoFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
 
   if (!isOpen) return null;
@@ -30,10 +32,25 @@ export default function EditProfileModal({ user, isOpen, onClose, onUpdate }: Ed
     e.preventDefault();
     setLoading(true);
     try {
-      const res = await updateUser(user.id.toString(), {
-        ...formData,
-        age: formData.age ? Number(formData.age) : undefined,
-      });
+      const submissionData = new FormData();
+      submissionData.append('name', formData.name);
+      submissionData.append('city', formData.city);
+      if (formData.age) submissionData.append('age', formData.age.toString());
+      submissionData.append('bio', formData.bio);
+      
+      if (profilePicFile) {
+        submissionData.append('profilePic', profilePicFile);
+      } else {
+        submissionData.append('profilePic', formData.profilePic);
+      }
+
+      if (coverPhotoFile) {
+        submissionData.append('coverPhoto', coverPhotoFile);
+      } else {
+        submissionData.append('coverPhoto', formData.coverPhoto);
+      }
+
+      const res = await updateUser(user.id.toString(), submissionData);
       onUpdate(res.data);
       onClose();
     } catch (err) {
@@ -94,22 +111,20 @@ export default function EditProfileModal({ user, isOpen, onClose, onUpdate }: Ed
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Profile Picture URL</label>
+            <label className="block text-sm font-medium mb-1">Profile Picture</label>
             <Input 
-              type="url"
-              placeholder="https://example.com/avatar.jpg"
-              value={formData.profilePic} 
-              onChange={e => setFormData({...formData, profilePic: e.target.value})} 
+              type="file"
+              accept="image/*"
+              onChange={e => setProfilePicFile(e.target.files?.[0] || null)} 
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Cover Photo URL</label>
+            <label className="block text-sm font-medium mb-1">Cover Photo</label>
             <Input 
-              type="url"
-              placeholder="https://example.com/cover.jpg"
-              value={formData.coverPhoto} 
-              onChange={e => setFormData({...formData, coverPhoto: e.target.value})} 
+              type="file"
+              accept="image/*"
+              onChange={e => setCoverPhotoFile(e.target.files?.[0] || null)} 
             />
           </div>
 

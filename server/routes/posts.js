@@ -3,7 +3,9 @@ const router = express.Router();
 const postController = require('../controllers/postController');
 const authMiddleware = require('../middleware/authMiddleware');
 
-router.post('/', authMiddleware, postController.createPost);
+const upload = require('../middleware/upload');
+
+router.post('/', authMiddleware, upload.single('image'), postController.createPost);
 router.get('/user/:userId', postController.getUserPosts);
 
 module.exports = router;

@@ -1,4 +1,5 @@
 const { runQuery } = require('../db/neo4j');
+const fs = require('fs').promises;
 
 exports.createUser = async (req, res) => {
   const { id, name, email, age, city } = req.body;
@@ -41,7 +42,30 @@ exports.getUser = async (req, res) => {
 
 exports.updateUser = async (req, res) => {
   const { id } = req.params;
-  const updates = req.body;
+  const updates = { ...req.body };
+
+  // Convert uploaded files to base64
+  if (req.files) {
+    try {
+      if (req.files.profilePic) {
+        const file = req.files.profilePic[0];
+        const fileBuffer = await fs.readFile(file.path);
+        const base64Image = fileBuffer.toString('base64');
+        updates.profilePic = `data:${file.mimetype};base64,${base64Image}`;
+        await fs.unlink(file.path); // Delete temp file
+      }
+      if (req.files.coverPhoto) {
+        const file = req.files.coverPhoto[0];
+        const fileBuffer = await fs.readFile(file.path);
+        const base64Image = fileBuffer.toString('base64');
+        updates.coverPhoto = `data:${file.mimetype};base64,${base64Image}`;
+        await fs.unlink(file.path); // Delete temp file
+      }
+    } catch (err) {
+      console.error('Error processing images:', err);
+      return res.status(500).json({ error: 'Failed to process images' });
+    }
+  }
   
   try {
     const setClauses = Object.keys(updates)

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
-import { getUserPosts, createFollow, unfollowUser, getLikesReceived, getCommentsReceived, getMutualFollows, getFollowers, getFollowing, Post, Comment, api, User as UserType } from '../../utils/api';
+import { getUserPosts, createFollow, unfollowUser, getLikesReceived, getCommentsReceived, getMutualFollows, getFollowers, getFollowing, Post, Comment, api, User as UserType, getMediaUrl } from '../../utils/api';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
@@ -100,10 +100,6 @@ export default function ProfilePage() {
     }
   };
 
-
-
-
-
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       {/* Profile Header */}
@@ -113,7 +109,7 @@ export default function ProfilePage() {
             <div className="w-24 h-24 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center overflow-hidden">
               {profileUser?.profilePic ? (
                 <img 
-                  src={profileUser.profilePic} 
+                  src={getMediaUrl(profileUser.profilePic)} 
                   alt={profileUser.name} 
                   className="w-full h-full object-cover"
                 />
@@ -138,7 +134,6 @@ export default function ProfilePage() {
                 )}
               </div>
 
-              
               {/* Stats */}
               <div className="flex gap-6 mt-4">
                 <div className="text-center">
@@ -262,6 +257,11 @@ export default function ProfilePage() {
                 </CardHeader>
                 <CardContent>
                   <p>{post.content}</p>
+                  {post.imageUrl && (
+                    <div className="mt-4 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-800">
+                      <img src={getMediaUrl(post.imageUrl)} alt="Post content" className="w-full h-auto object-cover max-h-[500px]" />
+                    </div>
+                  )}
                 </CardContent>
                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-4">
                   <div className="flex gap-4">
@@ -328,7 +328,15 @@ export default function ProfilePage() {
               <Card key={mutual.id}>
                 <CardContent className="pt-6 flex items-center gap-4">
                   <div className="w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
-                    <User className="w-6 h-6 text-gray-500" />
+                    {mutual.profilePic ? (
+                      <img 
+                        src={getMediaUrl(mutual.profilePic)} 
+                        alt={mutual.name} 
+                        className="w-12 h-12 rounded-full object-cover"
+                      />
+                    ) : (
+                      <User className="w-6 h-6 text-gray-500" />
+                    )}
                   </div>
                   <div>
                     <Link href={`/user/${mutual.id}`} className="font-bold hover:underline block text-lg">

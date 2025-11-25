@@ -1,9 +1,27 @@
 const { runQuery } = require('../db/neo4j');
-
 const { v4: uuidv4 } = require('uuid');
+const fs = require('fs').promises;
 
 exports.createPost = async (req, res) => {
-  const { userId, content, imageUrl } = req.body;
+  const { userId, content } = req.body;
+  let imageUrl = req.body.imageUrl;
+  
+  // If file is uploaded, convert to base64
+  if (req.file) {
+    try {
+      const fileBuffer = await fs.readFile(req.file.path);
+      const base64Image = fileBuffer.toString('base64');
+      const mimeType = req.file.mimetype;
+      imageUrl = `data:${mimeType};base64,${base64Image}`;
+      
+      // Delete the temporary file after converting to base64
+      await fs.unlink(req.file.path);
+    } catch (err) {
+      console.error('Error processing image:', err);
+      return res.status(500).json({ error: 'Failed to process image' });
+    }
+  }
+  
   try {
     const id = uuidv4();
     const result = await runQuery(`

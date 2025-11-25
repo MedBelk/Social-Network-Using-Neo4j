@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from './context/AuthContext';
-import { createPost, getGlobalFeed, api, Post } from './utils/api';
+import { createPost, getGlobalFeed, api, Post, getMediaUrl } from './utils/api';
 import { Button } from './components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from './components/ui/Card';
 import Link from 'next/link';
@@ -15,7 +15,7 @@ export default function Feed() {
   const { user } = useAuth();
   const [posts, setPosts] = useState<Post[]>([]);
   const [newPost, setNewPost] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
 
   useEffect(() => {
     fetchFeed();
@@ -34,9 +34,17 @@ export default function Feed() {
     e.preventDefault();
     if (!user) return;
     try {
-      await createPost({ userId: user.id, content: newPost, imageUrl: imageUrl || undefined });
+      if (imageFile) {
+        const formData = new FormData();
+        formData.append('userId', user.id.toString());
+        formData.append('content', newPost);
+        formData.append('image', imageFile);
+        await createPost(formData);
+      } else {
+        await createPost({ userId: user.id, content: newPost });
+      }
       setNewPost('');
-      setImageUrl('');
+      setImageFile(null);
       fetchFeed();
     } catch (err) {
       console.error(err);
@@ -64,14 +72,13 @@ export default function Feed() {
                     onChange={(e) => setNewPost(e.target.value)}
                   />
                   <input
-                    type="url"
+                    type="file"
+                    accept="image/*"
                     className="w-full p-2 border rounded-md text-sm dark:bg-gray-900 dark:border-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Image URL (optional)"
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
+                    onChange={(e) => setImageFile(e.target.files?.[0] || null)}
                   />
                   <div className="flex justify-end">
-                    <Button type="submit" disabled={!newPost.trim() && !imageUrl.trim()}>
+                    <Button type="submit" disabled={!newPost.trim() && !imageFile}>
                       <Send className="w-4 h-4 mr-2" />
                       Post
                     </Button>
@@ -100,7 +107,7 @@ export default function Feed() {
                   <p className="whitespace-pre-wrap text-gray-800 dark:text-gray-200">{post.content}</p>
                   {post.imageUrl && (
                     <div className="rounded-lg overflow-hidden border border-gray-200 dark:border-gray-800">
-                      <img src={post.imageUrl} alt="Post content" className="w-full h-auto object-cover max-h-[500px]" />
+                      <img src={getMediaUrl(post.imageUrl)} alt="Post content" className="w-full h-auto object-cover max-h-[500px]" />
                     </div>
                   )}
                 </CardContent>

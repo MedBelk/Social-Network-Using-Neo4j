@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { getActivityFeed, Activity } from '../utils/api';
+import { getActivityFeed, Activity, getMediaUrl } from '../utils/api';
 import { User, Heart, MessageCircle, FileText } from 'lucide-react';
 import Link from 'next/link';
 
@@ -89,7 +89,7 @@ export default function ActivityFeed() {
               <div className="flex items-start gap-3">
                 {activity.actorProfilePic ? (
                   <img
-                    src={activity.actorProfilePic}
+                    src={getMediaUrl(activity.actorProfilePic)}
                     alt={activity.actorName}
                     className="w-8 h-8 rounded-full object-cover"
                   />
