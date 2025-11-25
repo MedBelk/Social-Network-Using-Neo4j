@@ -23,7 +23,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     if (user) {
-      const newSocket = io('http://localhost:4000');
+      const newSocket = io('http://localhost:5000');
       setSocket(newSocket);
 
       newSocket.on('connect', () => {

@@ -3,7 +3,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
-import { getConversations, getMessages, sendMessage, markConversationAsRead, Conversation, Message } from '../utils/api';
+import { getConversations, getMessages, sendMessage, markConversationAsRead, Conversation, Message, api } from '../utils/api';
 import { User, Send, Circle } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -23,24 +23,49 @@ export default function MessagesPage() {
   useEffect(() => {
     if (!user) return;
 
-    const fetchConversations = () => {
-      getConversations(user.id)
-        .then(res => {
-          setConversations(res.data);
-          
-          // Check for query param to select user
-          const userIdParam = searchParams.get('user');
-          if (userIdParam && !selectedConversation) {
-            const targetConv = res.data.find(c => c.user.id.toString() === userIdParam);
-            if (targetConv) {
-              handleSelectConversation(targetConv);
-            } else {
-              // Handle new conversation case (not in list yet) - logic omitted for brevity, 
-              // ideally fetch user details and create temp conversation object
+    const fetchConversations = async () => {
+      try {
+        const res = await getConversations(user.id);
+        setConversations(res.data);
+        
+        // Check for query param to select user
+        const userIdParam = searchParams.get('user');
+        if (userIdParam && !selectedConversation) {
+          const targetConv = res.data.find(c => c.user.id.toString() === userIdParam);
+          if (targetConv) {
+            handleSelectConversation(targetConv);
+          } else {
+            // Handle new conversation case - fetch user details and create temp conversation
+            try {
+              const usersRes = await api.get('/users');
+              const targetUser = usersRes.data.find((u: any) => u.id.toString() === userIdParam);
+              
+              if (targetUser) {
+                // Create a temporary conversation object
+                const tempConversation: Conversation = {
+                  user: {
+                    id: targetUser.id,
+                    name: targetUser.name,
+                    profilePic: targetUser.profilePic
+                  },
+                  lastMessage: {
+                    id: '',
+                    content: '',
+                    createdAt: new Date().toISOString(),
+                    read: true
+                  },
+                  unreadCount: 0
+                };
+                setSelectedConversation(tempConversation);
+              }
+            } catch (err) {
+              console.error('Failed to fetch user details:', err);
             }
           }
-        })
-        .catch(console.error);
+        }
+      } catch (err) {
+        console.error('Failed to fetch conversations:', err);
+      }
     };
 
     fetchConversations();
@@ -54,7 +79,23 @@ export default function MessagesPage() {
 
     const fetchMessages = () => {
       getMessages(user.id, selectedConversation.user.id)
-        .then(res => setMessages(res.data))
+        .then(res => {
+          console.log('Raw messages from API:', res.data);
+          console.log('Number of messages received:', res.data.length);
+          
+          // Filter out any invalid messages
+          const validMessages = res.data.filter((msg: Message) => {
+            const isValid = msg.fromUser && msg.toUser;
+            if (!isValid) {
+              console.log('Invalid message filtered out:', msg);
+            }
+            return isValid;
+          });
+          
+          console.log('Valid messages after filter:', validMessages);
+          console.log('Number of valid messages:', validMessages.length);
+          setMessages(validMessages);
+        })
         .catch(console.error);
     };
 
@@ -76,6 +117,12 @@ export default function MessagesPage() {
   useEffect(() => {
     if (socket && user) {
       socket.on('new_message', (message: Message) => {
+        // Validate message has required fields
+        if (!message.fromUser || !message.toUser) {
+          console.error('Received invalid message:', message);
+          return;
+        }
+        
         // If message belongs to current conversation, add it
         if (selectedConversation && 
             (message.fromUser.id === selectedConversation.user.id || 
@@ -133,9 +180,14 @@ export default function MessagesPage() {
 
     try {
       const res = await sendMessage(user.id, selectedConversation.user.id, newMessage);
-      // Optimistically add message (or wait for socket/response)
-      // Socket will handle it if we emit to self too, but usually we just add response
-      setMessages(prev => [...prev, res.data]);
+      console.log('Send message response:', res.data);
+      
+      // Validate response has required fields before adding
+      if (res.data && res.data.fromUser && res.data.toUser) {
+        setMessages(prev => [...prev, res.data]);
+      } else {
+        console.error('Invalid message response:', res.data);
+      }
       setNewMessage('');
       
       // Update conversations list
@@ -145,18 +197,30 @@ export default function MessagesPage() {
           const updated = { 
             ...prev[existingIndex], 
             lastMessage: {
-              ...prev[existingIndex].lastMessage,
-              content: newMessage,
-              createdAt: new Date().toISOString(),
-              read: false
+              id: res.data.id,
+              content: res.data.content,
+              createdAt: res.data.createdAt,
+              read: res.data.read
             }
           };
           const newArr = [...prev];
           newArr.splice(existingIndex, 1);
           newArr.unshift(updated);
           return newArr;
+        } else {
+          // Create new conversation entry
+          const newConv: Conversation = {
+            user: selectedConversation.user,
+            lastMessage: {
+              id: res.data.id,
+              content: res.data.content,
+              createdAt: res.data.createdAt,
+              read: res.data.read
+            },
+            unreadCount: 0
+          };
+          return [newConv, ...prev];
         }
-        return prev;
       });
     } catch (error) {
       console.error('Failed to send message:', error);
@@ -269,7 +333,7 @@ export default function MessagesPage() {
 
               {/* Messages */}
               <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50 dark:bg-gray-900/50">
-                {messages.map((msg) => {
+                {messages.filter(msg => msg.fromUser && msg.toUser).map((msg) => {
                   const isOwn = msg.fromUser.id === user.id;
                   return (
                     <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>

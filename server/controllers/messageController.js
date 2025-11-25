@@ -108,27 +108,33 @@ exports.getMessages = async (req, res) => {
   
   try {
     const result = await runQuery(`
-      MATCH (user:User {id: $userId}), (other:User {id: $otherUserId})
-      OPTIONAL MATCH (m:Message)
-      WHERE (exists((user)-[:SENT]->(m)-[:TO]->(other)) OR exists((other)-[:SENT]->(m)-[:TO]->(user)))
-      WITH m
-      WHERE m IS NOT NULL
-      MATCH (sender:User)-[:SENT]->(m)
-      RETURN m, sender
+      MATCH (sender:User)-[:SENT]->(m:Message)-[:TO]->(receiver:User)
+      WHERE (sender.id = $userId AND receiver.id = $otherUserId) 
+         OR (sender.id = $otherUserId AND receiver.id = $userId)
+      RETURN m, sender, receiver
       ORDER BY m.createdAt ASC
     `, { userId, otherUserId });
     
     const messages = result.records.map(record => {
       const message = record.get('m').properties;
       const sender = record.get('sender').properties;
+      const receiver = record.get('receiver').properties;
       
       return {
         id: message.id,
         content: message.content,
         createdAt: new Date(message.createdAt).toISOString(),
         read: message.read,
-        fromUserId: sender.id,
-        fromUserName: sender.name
+        fromUser: {
+          id: sender.id,
+          name: sender.name,
+          profilePic: sender.profilePic
+        },
+        toUser: {
+          id: receiver.id,
+          name: receiver.name,
+          profilePic: receiver.profilePic
+        }
       };
     });
     
