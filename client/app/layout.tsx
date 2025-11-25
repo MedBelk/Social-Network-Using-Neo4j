@@ -5,6 +5,11 @@ import './globals.css';
 
 import { SocketProvider } from './context/SocketContext';
 
+export const metadata = {
+  title: 'Mersoul - Connect with People',
+  description: 'A modern social network built with Neo4j',
+};
+
 export default function RootLayout({ children }: { children: ReactNode })  {
 
   return (
