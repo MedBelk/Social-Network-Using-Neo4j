@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-export const API_BASE_URL = 'http://localhost:5000';
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -29,7 +29,7 @@ export interface User {
   bio?: string;
 }
 
-export const updateUser = (userId: string, data: Partial<User>) =>
+export const updateUser = (userId: string, data: Partial<User> | FormData) =>
   api.put<User>(`/users/${userId}`, data);
 
 export interface Post {
@@ -48,7 +48,6 @@ export interface Comment {
   authorId: string;
   authorName: string;
 }
-// Add these to your existing api.ts file
 
 export interface FollowData {
   followerId: number | string;
@@ -59,7 +58,6 @@ export interface LikeData {
   userId: number | string;
   postId: string;
 }
-
 
 export const createFollow = (data: FollowData) =>
   api.post('/follows', data);
@@ -87,7 +85,7 @@ export const getLikesOnPost = (postId: string) =>
 
 export const getUsers = () => api.get<User[]>('/users');
 export const getUserPosts = (userId: string | number) => api.get<Post[]>(`/posts/user/${userId}`);
-export const createPost = (data: { userId: number | string; content: string; imageUrl?: string }) => api.post<Post>('/posts', data);
+export const createPost = (data: { userId: number | string; content: string; imageUrl?: string } | FormData) => api.post<Post>('/posts', data);
 
 export const getCommentsByPost = (postId: string) => api.get<Comment[]>(`/comments/post/${postId}`);
 export const createComment = (data: { userId: number | string; postId: string; content: string }) => api.post<Comment>('/comments', data);

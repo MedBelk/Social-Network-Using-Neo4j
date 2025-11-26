@@ -1,1 +1,15 @@
+# Deployment
 .vercel
+
+# Environment variables
+.env
+.env.local
+.env.production
+.env.*.local
+
+# Docker
+docker-compose.override.yml
+
+# OS
+.DS_Store
+Thumbs.db
