@@ -1,0 +1,19 @@
+{
+  "name": "social-network-monorepo",
+  "private": true,
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev:client": "npm --prefix client run dev",
+    "dev:server": "npm --prefix server run dev",
+    "build:client": "npm --prefix client run build",
+    "build": "npm run build:client",
+    "start": "node server/index.js",
+    "docker:build": "docker build -t social-network:latest ."
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
