@@ -4,9 +4,8 @@ FROM node:20-alpine AS base
 FROM base AS deps
 WORKDIR /app
 
-# Copy package files
-COPY package.json ./
-COPY package-lock.json ./
+# Copy package files (use wildcard to make lock file optional)
+COPY package.json package-lock.json* ./
 
 # Install ALL dependencies (including devDependencies for build)
 RUN npm install
