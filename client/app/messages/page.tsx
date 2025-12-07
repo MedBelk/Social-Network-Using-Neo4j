@@ -27,7 +27,7 @@ export default function MessagesPage() {
       try {
         const res = await getConversations(user.id);
         setConversations(res.data);
-        
+
         // Check for query param to select user
         const userIdParam = searchParams.get('user');
         if (userIdParam && !selectedConversation) {
@@ -39,7 +39,7 @@ export default function MessagesPage() {
             try {
               const usersRes = await api.get('/users');
               const targetUser = usersRes.data.find((u: any) => u.id.toString() === userIdParam);
-              
+
               if (targetUser) {
                 // Create a temporary conversation object
                 const tempConversation: Conversation = {
@@ -82,7 +82,7 @@ export default function MessagesPage() {
         .then(res => {
           console.log('Raw messages from API:', res.data);
           console.log('Number of messages received:', res.data.length);
-          
+
           // Filter out any invalid messages
           const validMessages = res.data.filter((msg: Message) => {
             const isValid = msg.fromUser && msg.toUser;
@@ -91,7 +91,7 @@ export default function MessagesPage() {
             }
             return isValid;
           });
-          
+
           console.log('Valid messages after filter:', validMessages);
           console.log('Number of valid messages:', validMessages.length);
           setMessages(validMessages);
@@ -100,45 +100,45 @@ export default function MessagesPage() {
     };
 
     fetchMessages();
-    
+
     // Mark conversation as read
     markConversationAsRead(user.id, selectedConversation.user.id)
       .then(() => {
         // Update local conversation state to read
-        setConversations(prev => prev.map(c => 
+        setConversations(prev => prev.map(c =>
           c.user.id === selectedConversation.user.id ? { ...c, unreadCount: 0 } : c
         ));
       })
       .catch(console.error);
-      
+
   }, [user, selectedConversation]);
 
   // Socket listener for new messages
   useEffect(() => {
     if (socket && user) {
       console.log('Setting up socket listener for new_message');
-      
+
       const handleNewMessage = (message: Message) => {
         console.log('Socket received new_message:', message);
-        
+
         // Validate message has required fields
         if (!message.fromUser || !message.toUser) {
           console.error('Received invalid message:', message);
           return;
         }
-        
+
         // Helper to compare IDs safely
-        const isSameId = (id1: string | number, id2: string | number) => 
+        const isSameId = (id1: string | number, id2: string | number) =>
           String(id1) === String(id2);
-        
+
         const currentUserId = String(user.id);
         const fromUserId = String(message.fromUser.id);
         const toUserId = String(message.toUser.id);
-        
+
         // If message belongs to current conversation, add it (if not already present)
         if (selectedConversation) {
           const selectedUserId = String(selectedConversation.user.id);
-          
+
           if (isSameId(fromUserId, selectedUserId) || isSameId(toUserId, selectedUserId)) {
             console.log('Message belongs to current conversation, adding to list');
             setMessages(prev => {
@@ -149,10 +149,10 @@ export default function MessagesPage() {
               }
               return [...prev, message];
             });
-            
+
             // Mark as read immediately if looking at it and it's from the other user
             if (isSameId(fromUserId, selectedUserId)) {
-               markConversationAsRead(user.id, selectedConversation.user.id);
+              markConversationAsRead(user.id, selectedConversation.user.id);
             }
           }
         }
@@ -161,9 +161,9 @@ export default function MessagesPage() {
         setConversations(prev => {
           const otherUserId = isSameId(fromUserId, currentUserId) ? toUserId : fromUserId;
           const existingIndex = prev.findIndex(c => isSameId(c.user.id, otherUserId));
-          
+
           console.log(`Updating conversation for user ${otherUserId}, found at index ${existingIndex}`);
-          
+
           let newConversations = [...prev];
           if (existingIndex >= 0) {
             const updatedConv = {
@@ -174,8 +174,8 @@ export default function MessagesPage() {
                 createdAt: message.createdAt,
                 read: message.read
               },
-              unreadCount: (!isSameId(fromUserId, currentUserId) && (!selectedConversation || !isSameId(selectedConversation.user.id, otherUserId))) 
-                ? newConversations[existingIndex].unreadCount + 1 
+              unreadCount: (!isSameId(fromUserId, currentUserId) && (!selectedConversation || !isSameId(selectedConversation.user.id, otherUserId)))
+                ? newConversations[existingIndex].unreadCount + 1
                 : 0
             };
             newConversations.splice(existingIndex, 1);
@@ -208,17 +208,17 @@ export default function MessagesPage() {
     try {
       const res = await sendMessage(user.id, selectedConversation.user.id, newMessage);
       console.log('Send message response:', res.data);
-      
+
       // Don't add message locally - the socket event will handle it
       // This prevents duplicates and ensures both sender and receiver see the message via socket
       setNewMessage('');
-      
+
       // Update conversations list (for last message preview)
       setConversations(prev => {
         const existingIndex = prev.findIndex(c => c.user.id === selectedConversation.user.id);
         if (existingIndex >= 0) {
-          const updated = { 
-            ...prev[existingIndex], 
+          const updated = {
+            ...prev[existingIndex],
             lastMessage: {
               id: res.data.id,
               content: res.data.content,
@@ -252,11 +252,11 @@ export default function MessagesPage() {
 
   const handleSelectConversation = async (conversation: Conversation) => {
     setSelectedConversation(conversation);
-    
+
     if (user) {
       // Mark as read and update conversation list
       await markConversationAsRead(user.id, conversation.user.id);
-      setConversations(prev => prev.map(c => 
+      setConversations(prev => prev.map(c =>
         c.user.id === conversation.user.id ? { ...c, unreadCount: 0 } : c
       ));
     }
@@ -276,7 +276,7 @@ export default function MessagesPage() {
     <div className="max-w-7xl mx-auto px-4 py-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 h-[calc(100vh-120px)]">
         {/* Conversations List */}
-        <div className="md:col-span-1 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg overflow-hidden flex flex-col">
+        <div className={`md:col-span-1 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg overflow-hidden flex flex-col ${selectedConversation ? 'hidden md:flex' : 'flex'}`}>
           <div className="p-4 border-b border-gray-200 dark:border-gray-800">
             <h2 className="text-xl font-bold">Messages</h2>
           </div>
@@ -288,9 +288,8 @@ export default function MessagesPage() {
                 <button
                   key={conv.user.id}
                   onClick={() => handleSelectConversation(conv)}
-                  className={`w-full p-4 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-gray-800 border-b border-gray-100 dark:border-gray-800 transition-colors ${
-                    selectedConversation?.user.id === conv.user.id ? 'bg-blue-50 dark:bg-blue-900/20' : ''
-                  }`}
+                  className={`w-full p-4 flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-gray-800 border-b border-gray-100 dark:border-gray-800 transition-colors ${selectedConversation?.user.id === conv.user.id ? 'bg-blue-50 dark:bg-blue-900/20' : ''
+                    }`}
                 >
                   <div className="relative">
                     {conv.user.profilePic ? (
@@ -327,11 +326,19 @@ export default function MessagesPage() {
         </div>
 
         {/* Chat Area */}
-        <div className="md:col-span-2 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg overflow-hidden flex flex-col">
+        <div className={`md:col-span-2 bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg overflow-hidden flex flex-col ${!selectedConversation ? 'hidden md:flex' : 'flex'}`}>
           {selectedConversation ? (
             <>
               {/* Chat Header */}
               <div className="p-4 border-b border-gray-200 dark:border-gray-800 flex items-center gap-3">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="md:hidden mr-2 p-1"
+                  onClick={() => setSelectedConversation(null)}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-arrow-left"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>
+                </Button>
                 <div className="relative">
                   {selectedConversation.user.profilePic ? (
                     <img src={selectedConversation.user.profilePic} alt={selectedConversation.user.name} className="w-10 h-10 rounded-full object-cover" />
@@ -360,11 +367,10 @@ export default function MessagesPage() {
                   const isOwn = msg.fromUser.id === user.id;
                   return (
                     <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
-                      <div className={`max-w-[70%] rounded-2xl px-4 py-2 ${
-                        isOwn 
-                          ? 'bg-blue-500 text-white rounded-br-none' 
+                      <div className={`max-w-[70%] rounded-2xl px-4 py-2 ${isOwn
+                          ? 'bg-blue-500 text-white rounded-br-none'
                           : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-bl-none'
-                      }`}>
+                        }`}>
                         <p>{msg.content}</p>
                         <p className={`text-[10px] mt-1 ${isOwn ? 'text-blue-100' : 'text-gray-400'}`}>
                           {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

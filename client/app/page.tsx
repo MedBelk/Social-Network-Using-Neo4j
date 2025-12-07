@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from './componen
 import Link from 'next/link';
 import { Heart, MessageCircle, Send } from 'lucide-react';
 import ActivityFeed from './components/ActivityFeed';
+import SuggestedPeople from './components/SuggestedPeople'; // Import SuggestedPeople
 import LikePost from './components/LikePost';
 import CommentSection from './components/CommentSection';
 
@@ -119,7 +120,7 @@ export default function Feed() {
                       Comment
                     </Button>
                   </div>
-                  
+
                   {/* Comments Section */}
                   <CommentSection postId={post.id} userId={user?.id} />
                 </CardFooter>
@@ -128,9 +129,11 @@ export default function Feed() {
           </div>
         </div>
 
+
         {/* Activity Feed Sidebar */}
         {user && (
-          <div className="hidden lg:block">
+          <div className="space-y-6 lg:block">
+            <SuggestedPeople />
             <ActivityFeed />
           </div>
         )}

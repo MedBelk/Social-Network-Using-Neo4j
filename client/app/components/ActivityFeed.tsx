@@ -68,7 +68,7 @@ export default function ActivityFeed() {
   };
 
   return (
-    <div className="bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg p-4 sticky top-20">
+    <div className="bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 rounded-lg p-4 lg:sticky lg:top-20">
       <h2 className="text-lg font-bold mb-4 flex items-center gap-2">
         <FileText className="w-5 h-5" />
         Recent Activity
