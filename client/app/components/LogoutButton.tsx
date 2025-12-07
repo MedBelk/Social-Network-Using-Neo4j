@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '../context/AuthContext';
-import axios from 'axios';
+import { logoutUser } from '../utils/api';
 import { useRouter } from 'next/navigation';
 
 export default function LogoutButton() {
@@ -10,19 +10,14 @@ export default function LogoutButton() {
 
   const handleLogout = async () => {
     try {
-      await axios.post('http://localhost:4000/auth/logout');
+      await logoutUser();
       logout();
       router.push('/login');
     } catch (error: unknown) {
-      if (axios.isAxiosError(error)) {
-        alert(
-          "Login failed: " + (error.response?.data?.error || error.message)
-        );
-      } else if (error instanceof Error) {
-        alert("Login failed: " + error.message);
-      } else {
-        alert("Login failed: Unknown error");
-      }
+      console.error('Logout error:', error);
+      // Still logout locally even if server request fails
+      logout();
+      router.push('/login');
     }
   };
 
