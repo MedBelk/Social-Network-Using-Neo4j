@@ -114,10 +114,10 @@ export default function Feed() {
                 </CardContent>
                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-4">
                   <div className="flex gap-4 w-full">
-                    <LikePost userId={user?.id} postId={post.id} />
+                    <LikePost userId={user?.id} postId={post.id} initialLikeCount={post.likeCount} />
                     <Button variant="ghost" size="sm">
                       <MessageCircle className="w-4 h-4 mr-2" />
-                      Comment
+                      {post.commentCount && post.commentCount > 0 ? `${post.commentCount} Comments` : 'Comment'}
                     </Button>
                   </div>
 

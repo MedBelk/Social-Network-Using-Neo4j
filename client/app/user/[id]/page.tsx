@@ -19,7 +19,7 @@ export default function ProfilePage() {
   const params = useParams();
   const router = useRouter();
   const profileId = params.id as string;
-  
+
   const [activeTab, setActiveTab] = useState<'posts' | 'likes' | 'comments' | 'mutuals'>('posts');
   const [posts, setPosts] = useState<Post[]>([]);
   const [likesReceived, setLikesReceived] = useState<{ liker: any; post: Post }[]>([]);
@@ -29,15 +29,15 @@ export default function ProfilePage() {
   const [followingCount, setFollowingCount] = useState(0);
   const [profileUser, setProfileUser] = useState<UserType | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  
+
   const [isFollowing, setIsFollowing] = useState(false);
 
   useEffect(() => {
     if (profileId) {
       // Fetch profile user details
       api.get(`/users`).then(res => {
-         const found = res.data.find((u: any) => u.id === profileId);
-         if (found) setProfileUser(found);
+        const found = res.data.find((u: any) => u.id === profileId);
+        if (found) setProfileUser(found);
       });
 
       fetchPosts();
@@ -108,9 +108,9 @@ export default function ProfilePage() {
           <div className="flex flex-col md:flex-row items-center gap-6">
             <div className="w-24 h-24 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center overflow-hidden">
               {profileUser?.profilePic ? (
-                <img 
-                  src={getMediaUrl(profileUser.profilePic)} 
-                  alt={profileUser.name} 
+                <img
+                  src={getMediaUrl(profileUser.profilePic)}
+                  alt={profileUser.name}
                   className="w-full h-full object-cover"
                 />
               ) : (
@@ -160,8 +160,8 @@ export default function ProfilePage() {
               ) : (
                 user && (
                   <div className="flex gap-3">
-                    <Button 
-                      onClick={handleFollowToggle} 
+                    <Button
+                      onClick={handleFollowToggle}
                       variant={isFollowing ? "outline" : "primary"}
                       className={isFollowing ? "text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300" : ""}
                     >
@@ -175,7 +175,7 @@ export default function ProfilePage() {
                         </>
                       )}
                     </Button>
-                    <Button 
+                    <Button
                       onClick={() => router.push(`/messages?user=${profileId}`)}
                       variant="outline"
                     >
@@ -188,15 +188,15 @@ export default function ProfilePage() {
           </div>
         </CardContent>
       </Card>
-      
+
       {profileUser && (
-        <EditProfileModal 
-          user={profileUser} 
-          isOpen={isEditModalOpen} 
-          onClose={() => setIsEditModalOpen(false)} 
+        <EditProfileModal
+          user={profileUser}
+          isOpen={isEditModalOpen}
+          onClose={() => setIsEditModalOpen(false)}
           onUpdate={(updated) => {
             setProfileUser(updated);
-          }} 
+          }}
         />
       )}
 
@@ -204,42 +204,38 @@ export default function ProfilePage() {
       <div className="flex border-b border-gray-200 dark:border-gray-800 overflow-x-auto">
         <button
           onClick={() => setActiveTab('posts')}
-          className={`px-6 py-3 font-medium text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === 'posts'
+          className={`px-6 py-3 font-medium text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === 'posts'
               ? 'border-blue-500 text-blue-600'
               : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
+            }`}
         >
           <Grid className="w-4 h-4" /> Posts
         </button>
         <button
           onClick={() => setActiveTab('likes')}
-          className={`px-6 py-3 font-medium text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === 'likes'
+          className={`px-6 py-3 font-medium text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === 'likes'
               ? 'border-blue-500 text-blue-600'
               : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
+            }`}
         >
           <ThumbsUp className="w-4 h-4" /> Likes Received
         </button>
         <button
           onClick={() => setActiveTab('comments')}
-          className={`px-6 py-3 font-medium text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === 'comments'
+          className={`px-6 py-3 font-medium text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === 'comments'
               ? 'border-blue-500 text-blue-600'
               : 'border-transparent text-gray-500 hover:text-gray-700'
-          }`}
+            }`}
         >
           <MessageCircle className="w-4 h-4" /> Comments Received
         </button>
         {mutuals.length > 0 && (
           <button
             onClick={() => setActiveTab('mutuals')}
-            className={`px-6 py-3 font-medium text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === 'mutuals'
+            className={`px-6 py-3 font-medium text-sm flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === 'mutuals'
                 ? 'border-blue-500 text-blue-600'
                 : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
+              }`}
           >
             <Users className="w-4 h-4" /> Mutuals
           </button>
@@ -264,11 +260,11 @@ export default function ProfilePage() {
                   )}
                 </CardContent>
                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-4">
-                  <div className="flex gap-4">
-                    <LikePost userId={user?.id} postId={post.id} />
+                  <div className="flex gap-4 w-full">
+                    <LikePost userId={user?.id} postId={post.id} initialLikeCount={post.likeCount} />
                     <Button variant="ghost" size="sm">
                       <MessageCircle className="w-4 h-4 mr-2" />
-                      Comment
+                      {post.commentCount && post.commentCount > 0 ? `${post.commentCount} Comments` : 'Comment'}
                     </Button>
                   </div>
 
@@ -329,9 +325,9 @@ export default function ProfilePage() {
                 <CardContent className="pt-6 flex items-center gap-4">
                   <div className="w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
                     {mutual.profilePic ? (
-                      <img 
-                        src={getMediaUrl(mutual.profilePic)} 
-                        alt={mutual.name} 
+                      <img
+                        src={getMediaUrl(mutual.profilePic)}
+                        alt={mutual.name}
                         className="w-12 h-12 rounded-full object-cover"
                       />
                     ) : (

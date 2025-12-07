@@ -8,7 +8,9 @@ router.get('/global', async (req, res) => {
     const result = await runQuery(
       `
       MATCH (user:User)-[:POSTED]->(post:Post)
-      RETURN post, user
+      OPTIONAL MATCH (post)<-[:LIKED]-(l:User)
+      OPTIONAL MATCH (post)<-[:ON]-(c:Comment)
+      RETURN post, user, count(DISTINCT l) as likeCount, count(DISTINCT c) as commentCount
       ORDER BY post.date DESC
       `
     );
@@ -16,6 +18,9 @@ router.get('/global', async (req, res) => {
     const feedPosts = result.records.map(record => {
       const post = record.get('post').properties;
       const user = record.get('user').properties;
+      const likeCount = record.get('likeCount').toNumber();
+      const commentCount = record.get('commentCount').toNumber();
+      
       return {
         id: post.id,
         content: post.content,
@@ -23,6 +28,8 @@ router.get('/global', async (req, res) => {
         date: new Date(post.date).toISOString(),
         authorId: user.id.toString(),
         authorName: user.name,
+        likeCount,
+        commentCount
       };
     });
 
@@ -41,7 +48,9 @@ router.get('/:userId', async (req, res) => {
     const result = await runQuery(
       `
       MATCH (user:User {id: $userId})-[:FOLLOWS]->(followed:User)-[:POSTED]->(post:Post)
-      RETURN post, followed
+      OPTIONAL MATCH (post)<-[:LIKED]-(l:User)
+      OPTIONAL MATCH (post)<-[:ON]-(c:Comment)
+      RETURN post, followed, count(DISTINCT l) as likeCount, count(DISTINCT c) as commentCount
       ORDER BY post.date DESC
       `,
       { userId }
@@ -50,6 +59,9 @@ router.get('/:userId', async (req, res) => {
     const feedPosts = result.records.map(record => {
       const post = record.get('post').properties;
       const followed = record.get('followed').properties;
+      const likeCount = record.get('likeCount').toNumber();
+      const commentCount = record.get('commentCount').toNumber();
+
       return {
         id: post.id,
         content: post.content,
@@ -57,6 +69,8 @@ router.get('/:userId', async (req, res) => {
         date: new Date(post.date).toISOString(),
         authorId: followed.id.toString(),
         authorName: followed.name,
+        likeCount,
+        commentCount
       };
     });
 

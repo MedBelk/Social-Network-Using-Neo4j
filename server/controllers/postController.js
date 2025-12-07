@@ -49,17 +49,25 @@ exports.getUserPosts = async (req, res) => {
   try {
     const result = await runQuery(`
       MATCH (u:User {id: $userId})-[:POSTED]->(p:Post)
-      RETURN p, u ORDER BY p.date DESC
+      OPTIONAL MATCH (p)<-[:LIKED]-(l:User)
+      OPTIONAL MATCH (p)<-[:ON]-(c:Comment)
+      RETURN p, u, count(DISTINCT l) as likeCount, count(DISTINCT c) as commentCount
+      ORDER BY p.date DESC
     `, { userId });
     
     const posts = result.records.map(record => {
       const post = record.get('p').properties;
       const user = record.get('u').properties;
+      const likeCount = record.get('likeCount').toNumber();
+      const commentCount = record.get('commentCount').toNumber();
+
       return {
         ...post,
         date: new Date(post.date).toISOString(),
         authorId: user.id,
-        authorName: user.name
+        authorName: user.name,
+        likeCount,
+        commentCount
       };
     });
     res.json(posts);

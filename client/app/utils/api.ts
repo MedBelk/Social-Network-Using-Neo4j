@@ -39,6 +39,8 @@ export interface Post {
   date: string;
   authorId: string;
   authorName: string;
+  likeCount?: number;
+  commentCount?: number;
 }
 
 export interface Comment {
