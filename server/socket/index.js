@@ -21,6 +21,7 @@ module.exports = {
         // Ensure userId is a string for consistent mapping
         const userIdStr = String(userId);
         userSockets.set(userIdStr, socket.id);
+        socket.userId = userIdStr; // Store userId on socket for easy access
         console.log(`User ${userId} (type: ${typeof userId}) mapped to socket ${socket.id} as string key "${userIdStr}"`);
         console.log('Current userSockets map keys:', Array.from(userSockets.keys()));
         
@@ -32,21 +33,40 @@ module.exports = {
         socket.broadcast.emit('user_status', { userId: userIdStr, status: 'online' });
       });
 
+      // Handle typing events
+      socket.on('typing_start', ({ toUserId }) => {
+        const targetSocketId = userSockets.get(String(toUserId));
+        if (targetSocketId && socket.userId) {
+          io.to(targetSocketId).emit('typing_start', { fromUserId: socket.userId });
+        }
+      });
+
+      socket.on('typing_stop', ({ toUserId }) => {
+        const targetSocketId = userSockets.get(String(toUserId));
+        if (targetSocketId && socket.userId) {
+          io.to(targetSocketId).emit('typing_stop', { fromUserId: socket.userId });
+        }
+      });
+
       // Handle disconnection
       socket.on('disconnect', () => {
         console.log('Client disconnected:', socket.id);
         
         // Find userId for this socket
-        let disconnectedUserId = null;
-        for (const [userId, socketId] of userSockets.entries()) {
-          if (socketId === socket.id) {
-            disconnectedUserId = userId;
-            userSockets.delete(userId);
-            break;
+        let disconnectedUserId = socket.userId;
+        
+        // Fallback if socket.userId wasn't set (unlikely if joined properly)
+        if (!disconnectedUserId) {
+          for (const [userId, socketId] of userSockets.entries()) {
+            if (socketId === socket.id) {
+              disconnectedUserId = userId;
+              break;
+            }
           }
         }
 
         if (disconnectedUserId) {
+          userSockets.delete(disconnectedUserId);
           console.log(`User ${disconnectedUserId} disconnected`);
           // Broadcast to all users that this user is now offline
           io.emit('user_status', { userId: disconnectedUserId, status: 'offline' });

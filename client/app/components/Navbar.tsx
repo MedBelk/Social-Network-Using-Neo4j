@@ -5,13 +5,13 @@ import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import { Button } from './ui/Button';
 import { LogOut, LogIn, UserPlus, User, Search, Bell, MessageCircle } from 'lucide-react';
-import { searchUsers, User as UserType, getNotifications, markNotificationAsRead, Notification, getConversations, getMediaUrl } from '../utils/api';
+import { searchUsers, User as UserType, getNotifications, markAllNotificationsAsRead, markNotificationAsRead, Notification, getConversations, getMediaUrl } from '../utils/api';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
-  const { socket } = useSocket();
+  const { socket, unreadCount: unreadMessagesCount } = useSocket();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<UserType[]>([]);
   const [showResults, setShowResults] = useState(false);
@@ -25,9 +25,6 @@ export default function Navbar() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const notificationsRef = useRef<HTMLDivElement>(null);
-
-  // Messages state
-  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -73,38 +70,15 @@ export default function Navbar() {
     fetchNotifications();
   }, [user]);
 
-  // Fetch unread messages count
-  useEffect(() => {
-    if (!user) return;
-
-    const fetchUnreadCount = () => {
-      getConversations(user.id)
-        .then(res => {
-          const totalUnread = res.data.reduce((sum, conv) => sum + conv.unreadCount, 0);
-          setUnreadMessagesCount(totalUnread);
-        })
-        .catch(console.error);
-    };
-
-    fetchUnreadCount();
-  }, [user]);
-
-  // Socket listeners
+  // Socket listeners for Notifications
   useEffect(() => {
     if (socket && user) {
       socket.on('new_notification', (notification: Notification) => {
         setNotifications(prev => [notification, ...prev]);
       });
 
-      socket.on('new_message', (message: any) => {
-        if (message.fromUser.id !== user.id) {
-          setUnreadMessagesCount(prev => prev + 1);
-        }
-      });
-
       return () => {
         socket.off('new_notification');
-        socket.off('new_message');
       };
     }
   }, [socket, user]);
@@ -159,7 +133,9 @@ export default function Navbar() {
                   {searchResults.map((result) => (
                     <button
                       key={result.id}
-                      onClick={() => handleUserClick(result.id)}
+                      onClick={() => {
+                        handleUserClick(result.id);
+                      }}
                       className="w-full px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 flex items-center gap-3 border-b border-gray-100 dark:border-gray-800 last:border-b-0 text-left"
                     >
                       {result.profilePic ? (
@@ -250,8 +226,10 @@ export default function Navbar() {
                   <div className="relative" ref={notificationsRef}>
                     <button
                       onClick={() => {
-                        if (!showNotifications && notifications.length > 0) {
-                          // Mark all as read locally when opening
+                        if (!showNotifications && user && notifications.some(n => !n.read)) {
+                          // Mark all as read on backend
+                          markAllNotificationsAsRead(user.id).catch(console.error);
+                          // Mark all as read locally immediately
                           const updatedNotifications = notifications.map(n => ({ ...n, read: true }));
                           setNotifications(updatedNotifications);
                         }

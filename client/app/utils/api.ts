@@ -47,6 +47,7 @@ export interface Comment {
   date: string;
   authorId: string;
   authorName: string;
+  parentId?: string;
 }
 
 export interface FollowData {
@@ -89,6 +90,7 @@ export const createPost = (data: { userId: number | string; content: string; ima
 
 export const getCommentsByPost = (postId: string) => api.get<Comment[]>(`/comments/post/${postId}`);
 export const createComment = (data: { userId: number | string; postId: string; content: string }) => api.post<Comment>('/comments', data);
+export const replyToComment = (data: { userId: number | string; commentId: string; content: string }) => api.post<Comment>(`/comments/${data.commentId}/reply`, { userId: data.userId, content: data.content });
 
 export const getGlobalFeed = () => api.get<Post[]>('/feed/global');
 
@@ -102,7 +104,7 @@ export const searchUsers = (query: string) => api.get<User[]>(`/users/search?que
 
 export interface Notification {
   id: string;
-  type: 'like' | 'comment' | 'follow';
+  type: 'like' | 'comment' | 'follow' | 'reply';
   message: string;
   read: boolean;
   createdAt: string;
@@ -119,6 +121,7 @@ export interface Notification {
 
 export const getNotifications = (userId: string | number) => api.get<Notification[]>(`/notifications/${userId}`);
 export const markNotificationAsRead = (notificationId: string) => api.put(`/notifications/${notificationId}/read`);
+export const markAllNotificationsAsRead = (userId: string | number) => api.put(`/notifications/${userId}/read-all`);
 
 export interface Activity {
   type: 'posted' | 'liked' | 'commented';

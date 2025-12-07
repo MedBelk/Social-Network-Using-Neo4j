@@ -55,6 +55,27 @@ exports.markAsRead = async (req, res) => {
   }
 };
 
+// Mark all notifications as read for a user
+exports.markAllAsRead = async (req, res) => {
+  const { userId } = req.params;
+  
+  try {
+    const result = await runQuery(`
+      MATCH (u:User {id: $userId})-[:RECEIVED]->(n:Notification)
+      WHERE n.read = false
+      SET n.read = true
+      RETURN count(n) as updatedCount
+    `, { userId });
+    
+    res.json({ 
+      message: 'All notifications marked as read', 
+      updatedCount: result.records[0].get('updatedCount').toNumber() 
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
+
 // Helper function to create a notification
 exports.createNotification = async (userId, type, fromUserId, postId = null) => {
   const id = uuidv4();

@@ -48,24 +48,74 @@ exports.createComment = async (req, res) => {
   }
 };
 
+exports.replyToComment = async (req, res) => {
+  const { userId, content } = req.body;
+  const { commentId: parentId } = req.params;
+
+  try {
+    const replyId = uuidv4();
+
+    // Find parent comment and the post it belongs to
+    // We attach the reply to the same post so it can be fetched easily
+    const result = await runQuery(`
+      MATCH (u:User {id: $userId})
+      MATCH (parent:Comment {id: $parentId})-[:ON]->(p:Post)
+      MATCH (parent)<-[:COMMENTED]-(parentAuthor:User)
+      CREATE (c:Comment {id: $replyId, content: $content, date: datetime()})
+      CREATE (u)-[:COMMENTED]->(c)
+      CREATE (c)-[:REPLY_TO]->(parent)
+      CREATE (c)-[:ON]->(p)
+      RETURN c, u, p, parentAuthor.id AS parentAuthorId
+    `, { userId, parentId, content, replyId });
+
+    if (result.records.length === 0) {
+      return res.status(404).json({ error: "User or Parent Comment not found" });
+    }
+
+    const reply = result.records[0].get('c').properties;
+    const user = result.records[0].get('u').properties;
+    const post = result.records[0].get('p').properties;
+    const parentAuthorId = result.records[0].get('parentAuthorId');
+
+    // Notify parent comment author if different user
+    if (parentAuthorId && parentAuthorId !== userId) {
+         await createNotification(parentAuthorId, 'reply', userId, post.id);
+    }
+    
+    res.status(201).json({
+        ...reply,
+        authorId: user.id,
+        authorName: user.name,
+        parentId: parentId
+    });
+
+  } catch(err) {
+      res.status(500).json({ error: err.message });
+  }
+};
+
 exports.getCommentsByPost = async (req, res) => {
   const postId = req.params.postId;
   try {
     const result = await runQuery(
       `
       MATCH (u:User)-[:COMMENTED]->(c:Comment)-[:ON]->(p:Post {id: $postId})
-      RETURN c, u ORDER BY c.date ASC
+      OPTIONAL MATCH (c)-[:REPLY_TO]->(parent:Comment)
+      RETURN c, u, parent.id AS parentId 
+      ORDER BY c.date ASC
       `,
       { postId }
     );
     const comments = result.records.map(record => {
       const comment = record.get('c').properties;
       const user = record.get('u').properties;
+      const parentId = record.get('parentId');
       return {
         ...comment,
         date: new Date(comment.date).toISOString(),
         authorId: user.id,
-        authorName: user.name
+        authorName: user.name,
+        parentId: parentId || null 
       };
     });
     res.json(comments);

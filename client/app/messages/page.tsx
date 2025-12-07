@@ -11,13 +11,49 @@ import { useSearchParams } from 'next/navigation';
 
 export default function MessagesPage() {
   const { user } = useAuth();
-  const { socket, onlineUsers } = useSocket();
+  const { socket, onlineUsers, refreshUnreadCount } = useSocket();
   const searchParams = useSearchParams();
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversation, setSelectedConversation] = useState<Conversation | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
+  const [otherUserTyping, setOtherUserTyping] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleSelectConversation = async (conversation: Conversation) => {
+    setSelectedConversation(conversation);
+    setOtherUserTyping(false);
+
+    if (user) {
+      try {
+        // Mark as read and update conversation list
+        await markConversationAsRead(user.id, conversation.user.id);
+        setConversations(prev => prev.map(c =>
+          c.user.id === conversation.user.id ? { ...c, unreadCount: 0 } : c
+        ));
+        // Refresh global unread count from socket context
+        refreshUnreadCount();
+      } catch (error) {
+        console.error('Error marking conversation as read:', error);
+      }
+    }
+  };
+
+  const handleTyping = () => {
+    if (!socket || !selectedConversation) return;
+
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current);
+    } else {
+      socket.emit('typing_start', { toUserId: selectedConversation.user.id });
+    }
+
+    typingTimeoutRef.current = setTimeout(() => {
+      socket.emit('typing_stop', { toUserId: selectedConversation.user.id });
+      typingTimeoutRef.current = null;
+    }, 2000);
+  };
 
   // Initial load and polling for conversations (fallback)
   useEffect(() => {
@@ -81,19 +117,13 @@ export default function MessagesPage() {
       getMessages(user.id, selectedConversation.user.id)
         .then(res => {
           console.log('Raw messages from API:', res.data);
-          console.log('Number of messages received:', res.data.length);
 
           // Filter out any invalid messages
           const validMessages = res.data.filter((msg: Message) => {
             const isValid = msg.fromUser && msg.toUser;
-            if (!isValid) {
-              console.log('Invalid message filtered out:', msg);
-            }
             return isValid;
           });
 
-          console.log('Valid messages after filter:', validMessages);
-          console.log('Number of valid messages:', validMessages.length);
           setMessages(validMessages);
         })
         .catch(console.error);
@@ -108,12 +138,13 @@ export default function MessagesPage() {
         setConversations(prev => prev.map(c =>
           c.user.id === selectedConversation.user.id ? { ...c, unreadCount: 0 } : c
         ));
+        refreshUnreadCount();
       })
       .catch(console.error);
 
-  }, [user, selectedConversation]);
+  }, [user, selectedConversation, refreshUnreadCount]);
 
-  // Socket listener for new messages
+  // Socket listener for new messages and typing
   useEffect(() => {
     if (socket && user) {
       console.log('Setting up socket listener for new_message');
@@ -135,11 +166,17 @@ export default function MessagesPage() {
         const fromUserId = String(message.fromUser.id);
         const toUserId = String(message.toUser.id);
 
-        // If message belongs to current conversation, add it (if not already present)
-        if (selectedConversation) {
-          const selectedUserId = String(selectedConversation.user.id);
+        // Define safely selected conversation user ID for use inside callbacks
+        const selectedConversationId = selectedConversation ? String(selectedConversation.user.id) : null;
 
-          if (isSameId(fromUserId, selectedUserId) || isSameId(toUserId, selectedUserId)) {
+        // If message belongs to current conversation, add it (if not already present)
+        if (selectedConversation && selectedConversationId) {
+          if (isSameId(fromUserId, selectedConversationId) || isSameId(toUserId, selectedConversationId)) {
+            // Stop typing indicator if message received from that user
+            if (isSameId(fromUserId, selectedConversationId)) {
+              setOtherUserTyping(false);
+            }
+
             console.log('Message belongs to current conversation, adding to list');
             setMessages(prev => {
               // Check if message already exists to prevent duplicates
@@ -151,8 +188,10 @@ export default function MessagesPage() {
             });
 
             // Mark as read immediately if looking at it and it's from the other user
-            if (isSameId(fromUserId, selectedUserId)) {
-              markConversationAsRead(user.id, selectedConversation.user.id);
+            if (isSameId(fromUserId, selectedConversationId)) {
+              markConversationAsRead(user.id, selectedConversation.user.id)
+                .then(() => refreshUnreadCount())
+                .catch(console.error);
             }
           }
         }
@@ -174,10 +213,17 @@ export default function MessagesPage() {
                 createdAt: message.createdAt,
                 read: message.read
               },
-              unreadCount: (!isSameId(fromUserId, currentUserId) && (!selectedConversation || !isSameId(selectedConversation.user.id, otherUserId)))
+              // Only increment unread count if NOT currently viewing this conversation OR the message is from me (shouldn't happen for increment but logic safety)
+              unreadCount: (!isSameId(fromUserId, currentUserId) && (!selectedConversationId || !isSameId(selectedConversationId, otherUserId)))
                 ? newConversations[existingIndex].unreadCount + 1
                 : 0
             };
+
+            // Explicitly force unreadCount to 0 if we are viewing this conversation
+            if (selectedConversationId && isSameId(otherUserId, selectedConversationId) && !isSameId(fromUserId, currentUserId)) {
+              updatedConv.unreadCount = 0;
+            }
+
             newConversations.splice(existingIndex, 1);
             newConversations.unshift(updatedConv);
           } else {
@@ -189,17 +235,33 @@ export default function MessagesPage() {
         });
       };
 
+      const handleTypingStart = ({ fromUserId }: { fromUserId: string }) => {
+        if (selectedConversation && String(fromUserId) === String(selectedConversation.user.id)) {
+          setOtherUserTyping(true);
+        }
+      };
+
+      const handleTypingStop = ({ fromUserId }: { fromUserId: string }) => {
+        if (selectedConversation && String(fromUserId) === String(selectedConversation.user.id)) {
+          setOtherUserTyping(false);
+        }
+      };
+
       socket.on('new_message', handleNewMessage);
+      socket.on('typing_start', handleTypingStart);
+      socket.on('typing_stop', handleTypingStop);
 
       return () => {
         socket.off('new_message', handleNewMessage);
+        socket.off('typing_start', handleTypingStart);
+        socket.off('typing_stop', handleTypingStop);
       };
     }
-  }, [socket, user, selectedConversation]);
+  }, [socket, user, selectedConversation, refreshUnreadCount]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, otherUserTyping]);
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,9 +271,14 @@ export default function MessagesPage() {
       const res = await sendMessage(user.id, selectedConversation.user.id, newMessage);
       console.log('Send message response:', res.data);
 
-      // Don't add message locally - the socket event will handle it
-      // This prevents duplicates and ensures both sender and receiver see the message via socket
       setNewMessage('');
+
+      // Stop typing immediately when sent
+      if (socket && typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current);
+        socket.emit('typing_stop', { toUserId: selectedConversation.user.id });
+        typingTimeoutRef.current = null;
+      }
 
       // Update conversations list (for last message preview)
       setConversations(prev => {
@@ -247,18 +314,6 @@ export default function MessagesPage() {
       });
     } catch (error) {
       console.error('Failed to send message:', error);
-    }
-  };
-
-  const handleSelectConversation = async (conversation: Conversation) => {
-    setSelectedConversation(conversation);
-
-    if (user) {
-      // Mark as read and update conversation list
-      await markConversationAsRead(user.id, conversation.user.id);
-      setConversations(prev => prev.map(c =>
-        c.user.id === conversation.user.id ? { ...c, unreadCount: 0 } : c
-      ));
     }
   };
 
@@ -353,10 +408,14 @@ export default function MessagesPage() {
                 </div>
                 <div>
                   <h3 className="font-bold">{selectedConversation.user.name}</h3>
-                  {onlineUsers.has(selectedConversation.user.id.toString()) ? (
-                    <p className="text-xs text-green-500 font-medium">Online</p>
+                  {otherUserTyping ? (
+                    <p className="text-xs text-blue-500 animate-pulse font-medium">Typing...</p>
                   ) : (
-                    <p className="text-xs text-gray-500">Offline</p>
+                    onlineUsers.has(selectedConversation.user.id.toString()) ? (
+                      <p className="text-xs text-green-500 font-medium">Online</p>
+                    ) : (
+                      <p className="text-xs text-gray-500">Offline</p>
+                    )
                   )}
                 </div>
               </div>
@@ -368,8 +427,8 @@ export default function MessagesPage() {
                   return (
                     <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
                       <div className={`max-w-[70%] rounded-2xl px-4 py-2 ${isOwn
-                          ? 'bg-blue-500 text-white rounded-br-none'
-                          : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-bl-none'
+                        ? 'bg-blue-500 text-white rounded-br-none'
+                        : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-bl-none'
                         }`}>
                         <p>{msg.content}</p>
                         <p className={`text-[10px] mt-1 ${isOwn ? 'text-blue-100' : 'text-gray-400'}`}>
@@ -388,7 +447,10 @@ export default function MessagesPage() {
                   <input
                     type="text"
                     value={newMessage}
-                    onChange={(e) => setNewMessage(e.target.value)}
+                    onChange={(e) => {
+                      setNewMessage(e.target.value);
+                      handleTyping();
+                    }}
                     placeholder="Type a message..."
                     className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 dark:bg-gray-900"
                   />
