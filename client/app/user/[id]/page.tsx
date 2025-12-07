@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useAuth } from '../../context/AuthContext';
-import { getUserPosts, createFollow, unfollowUser, getLikesReceived, getCommentsReceived, getMutualFollows, getFollowers, getFollowing, Post, Comment, api, User as UserType, getMediaUrl } from '../../utils/api';
+import { getUserPosts, createFollow, unfollowUser, getLikesReceived, getCommentsReceived, getMutualFollows, getFollowers, getFollowing, Post, Comment, api, User as UserType, getMediaUrl, deletePost } from '../../utils/api';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
-import { User, Heart, MessageCircle, Calendar, MapPin, Grid, ThumbsUp, UserMinus, UserPlus, Users, Mail } from 'lucide-react';
+import { User, Heart, MessageCircle, Calendar, MapPin, Grid, ThumbsUp, UserMinus, UserPlus, Users, Mail, MoreVertical, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import EditProfileModal from '../../components/EditProfileModal';
@@ -29,6 +29,7 @@ export default function ProfilePage() {
   const [followingCount, setFollowingCount] = useState(0);
   const [profileUser, setProfileUser] = useState<UserType | null>(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
 
   const [isFollowing, setIsFollowing] = useState(false);
 
@@ -49,6 +50,18 @@ export default function ProfilePage() {
       }
     }
   }, [profileId, user]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (openDropdownId && !target.closest('.post-dropdown')) {
+        setOpenDropdownId(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [openDropdownId]);
 
   const fetchPosts = () => {
     getUserPosts(profileId)
@@ -97,6 +110,24 @@ export default function ProfilePage() {
       fetchFollowStats(); // Refresh stats after toggle
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleDeletePost = async (postId: string) => {
+    if (!user) return;
+    
+    if (!confirm('Are you sure you want to delete this post?')) {
+      return;
+    }
+    
+    try {
+      await deletePost(postId, user.id);
+      // Refresh posts after deletion
+      fetchPosts();
+      setOpenDropdownId(null);
+    } catch (err) {
+      console.error('Failed to delete post:', err);
+      alert('Failed to delete post. Please try again.');
     }
   };
 
@@ -248,8 +279,32 @@ export default function ProfilePage() {
           posts.length > 0 ? (
             posts.map(post => (
               <Card key={post.id}>
-                <CardHeader>
-                  <p className="text-sm text-gray-500">{new Date(post.date).toLocaleDateString()}</p>
+                <CardHeader className="relative">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-gray-500">{new Date(post.date).toLocaleDateString()}</p>
+                    {user && user.id.toString() === profileId && (
+                      <div className="relative post-dropdown">
+                        <button
+                          onClick={() => setOpenDropdownId(openDropdownId === post.id ? null : post.id)}
+                          className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors"
+                          aria-label="Post options"
+                        >
+                          <MoreVertical className="w-5 h-5 text-gray-600 dark:text-gray-400" />
+                        </button>
+                        {openDropdownId === post.id && (
+                          <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-10">
+                            <button
+                              onClick={() => handleDeletePost(post.id)}
+                              className="w-full px-4 py-2 text-left text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center gap-2 rounded-lg transition-colors"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                              Delete Post
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <p>{post.content}</p>

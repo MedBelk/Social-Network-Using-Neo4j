@@ -89,6 +89,7 @@ export const getLikesOnPost = (postId: string) =>
 export const getUsers = () => api.get<User[]>('/users');
 export const getUserPosts = (userId: string | number) => api.get<Post[]>(`/posts/user/${userId}`);
 export const createPost = (data: { userId: number | string; content: string; imageUrl?: string } | FormData) => api.post<Post>('/posts', data);
+export const deletePost = (postId: string, userId: number | string) => api.delete(`/posts/${postId}`, { data: { userId } });
 
 export const getCommentsByPost = (postId: string) => api.get<Comment[]>(`/comments/post/${postId}`);
 export const createComment = (data: { userId: number | string; postId: string; content: string }) => api.post<Comment>('/comments', data);

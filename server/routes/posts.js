@@ -7,5 +7,6 @@ const upload = require('../middleware/upload');
 
 router.post('/', authMiddleware, upload.single('image'), postController.createPost);
 router.get('/user/:userId', postController.getUserPosts);
+router.delete('/:postId', authMiddleware, postController.deletePost);
 
 module.exports = router;

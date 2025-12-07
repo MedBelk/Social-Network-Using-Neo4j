@@ -75,3 +75,31 @@ exports.getUserPosts = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
+
+exports.deletePost = async (req, res) => {
+  const { postId } = req.params;
+  const { userId } = req.body;
+  
+  try {
+    // First verify that the user owns this post
+    const ownerCheck = await runQuery(`
+      MATCH (u:User {id: $userId})-[:POSTED]->(p:Post {id: $postId})
+      RETURN p
+    `, { userId, postId });
+    
+    if (ownerCheck.records.length === 0) {
+      return res.status(403).json({ error: 'You can only delete your own posts' });
+    }
+    
+    // Delete the post and all its relationships
+    await runQuery(`
+      MATCH (p:Post {id: $postId})
+      OPTIONAL MATCH (p)<-[r]-()
+      DELETE r, p
+    `, { postId });
+    
+    res.json({ message: 'Post deleted successfully' });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+};
