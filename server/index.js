@@ -5,6 +5,9 @@ const http = require('http');
 
 const app = express();
 
+// Trust proxy - Required for Railway/production environments
+app.set('trust proxy', 1);
+
 // CORS - Allow requests from the client service
 app.use(cors({
   origin: process.env.CLIENT_URL || 'http://localhost:3000',
@@ -19,11 +22,13 @@ app.use(session({
   secret: process.env.SESSION_SECRET || 'your-secret',
   resave: false,
   saveUninitialized: false,
+  proxy: true, // Trust the reverse proxy
   cookie: { 
     secure: process.env.NODE_ENV === 'production',
     httpOnly: true,
     maxAge: 24 * 60 * 60 * 1000,
-    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax'
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    domain: undefined // Don't restrict domain
   } 
 }));
 
